@@ -4,7 +4,18 @@ Thanks go to [Henrique Valle de Lima](https://github.com/henrivalle) for finding
 #140, #141 and #142, for adding `-resultsCSV` in #136, font size controls to the Source Editor in #138 and replays
 from a selected round in #143, and for suggesting the Control API documentation in #135 ❤️.
 
+Thanks go to [Julian Kent](https://github.com/jkflying) for finding and fixing the skipped turn problems in #130 ❤️.
+
 ### Bugfix
+
+- #130: A robot that died could lose its score for the round under heavy CPU load, e.g. when running several battles
+  in parallel. Its thread woke up after the rest of the round had passed, and the turns in between were counted as
+  skipped turns, so the robot was disabled.
+- #130: A robot that started too slowly in round 2 or later got no `SkippedTurnEvent` for the turns it skipped. It now
+  gets them like in the first round, and it is disabled with no score for the round if it skips more than 30 turns.
+- #130: A robot that took too long in a turn, but was done before the next turn, got no `SkippedTurnEvent`, although
+  its actions for that turn were not used. It now gets the event for that turn.
+- #130: A robot could run twice in the same turn if its thread woke up without being woken by the battle.
 
 - #132: A silent installation of Robocode that failed ended with exit status 0, so scripts and tools like Chocolatey
   saw it as a success. It now ends with exit status 1.
