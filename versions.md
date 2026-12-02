@@ -16,7 +16,6 @@ Thanks go to [Julian Kent](https://github.com/jkflying) for finding and fixing t
 - #130: A robot that took too long in a turn, but was done before the next turn, got no `SkippedTurnEvent`, although
   its actions for that turn were not used. It now gets the event for that turn.
 - #130: A robot could run twice in the same turn if its thread woke up without being woken by the battle.
-
 - #132: A silent installation of Robocode that failed ended with exit status 0, so scripts and tools like Chocolatey
   saw it as a success. It now ends with exit status 1.
 - Installing into a path that is a file now fails right away with a clear message, instead of failing halfway through.

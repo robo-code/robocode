@@ -82,11 +82,13 @@ fun filesWithOutdatedCopyrightYear(): List<File> =
 
 // Joins the hard-wrapped lines of versions.md, as GitHub renders each line break in release notes as a new line
 fun unwrapMarkdown(markdown: String): String {
-    val newBlock = Regex("^(#|[-*+] |\\d+\\. |```|\\|)")
+    // A heading needs a space after the #s, so a wrapped line starting with an issue number like "#140," is not one
+    val heading = Regex("^#{1,6}(\\s|$)")
+    val newBlock = Regex("^(#{1,6}(\\s|$)|[-*+] |\\d+\\. |```|\\|)")
     val lines = mutableListOf<String>()
     markdown.lines().forEach { line ->
         val text = line.trimStart()
-        if (lines.isNotEmpty() && lines.last().isNotBlank() && !lines.last().trimStart().startsWith("#") &&
+        if (lines.isNotEmpty() && lines.last().isNotBlank() && !heading.containsMatchIn(lines.last().trimStart()) &&
             text.isNotEmpty() && !newBlock.containsMatchIn(text)
         ) {
             lines[lines.size - 1] = lines.last() + " " + text
@@ -240,7 +242,8 @@ tasks {
         }
     }
 
-    // The section of the current version in versions.md, used as README.md on SourceForge and for SourceForge news
+    // The section of the current version in versions.md without hard-wrapped lines, and with links to the issues,
+    // used as README.md on SourceForge and for SourceForge news
     val releaseNotesFile = layout.buildDirectory.file("release/release-notes.md")
     // The same section without hard-wrapped lines, used for the GitHub Release and the blog post
     val unwrappedReleaseNotesFile = layout.buildDirectory.file("release/release-notes-unwrapped.md")
@@ -257,9 +260,14 @@ tasks {
             if (start < 0) throw GradleException("versions.md has no section for version $version")
             val next = lines.drop(start + 1).indexOfFirst { it.startsWith("## Version ") }
             val end = if (next < 0) lines.size else start + 1 + next
-            val notes = lines.subList(start, end).joinToString("\n").trim() + "\n"
-            releaseNotesFile.get().asFile.writeText(notes)
-            unwrappedReleaseNotesFile.get().asFile.writeText(unwrapMarkdown(notes))
+            val unwrapped = unwrapMarkdown(lines.subList(start, end).joinToString("\n").trim()) + "\n"
+            unwrappedReleaseNotesFile.get().asFile.writeText(unwrapped)
+            // SourceForge reads "#130" at the start of a line, e.g. in "- #130: ...", as a heading, as its Markdown
+            // does not need a space after "#". A link avoids that, and links to the issue like on GitHub.
+            releaseNotesFile.get().asFile.writeText(
+                Regex("""(?<![\w/\[&])#(\d+)\b""")
+                    .replace(unwrapped) { "[#${it.groupValues[1]}](https://github.com/robo-code/robocode/issues/${it.groupValues[1]})" }
+            )
         }
     }
 
