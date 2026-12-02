@@ -447,6 +447,21 @@ gradle.projectsEvaluated {
         // if some of the artifacts could not be published to it.
         (publishTasks + releaseSteps.values).forEach { it.dependsOn(validateCreds, buildTasks) }
         closeTask?.dependsOn(publishTasks)
+
+        // publishAllPublicationsToSonatypeRepository and closeAndReleaseSonatypeStagingRepository only group the
+        // tasks that do the work. With --continue, a grouping task is skipped when the pre-flight checks fail, but
+        // the tasks it groups still run, so these tasks must depend on the checks too.
+        val uploadTasks = allprojects.flatMap { p ->
+            p.tasks.withType<PublishToMavenRepository>().matching { it.repository.name == "sonatype" }
+        }
+        val stagingTasks = tasks.matching {
+            it.name in setOf("initializeSonatypeStagingRepository", "closeSonatypeStagingRepository",
+                "releaseSonatypeStagingRepository")
+        }
+        (uploadTasks + stagingTasks).forEach { it.dependsOn(validateCreds, buildTasks) }
+        // Neither close nor release the staging repository if an artifact could not be uploaded to it
+        stagingTasks.matching { it.name != "initializeSonatypeStagingRepository" }
+            .forEach { it.dependsOn(uploadTasks) }
         releaseSteps.values.forEach { it.finalizedBy(tasks.named("releaseSummary")) }
     }
 }
