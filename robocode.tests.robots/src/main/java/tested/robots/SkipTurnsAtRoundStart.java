@@ -23,9 +23,10 @@ public class SkipTurnsAtRoundStart extends AdvancedRobot {
 	public void run() {
 		if (getRoundNum() == 1) {
 			// The battle waits 300 times the CPU constant for a robot to start. The tests run with a CPU constant of
-			// about 10 ms (see robocode.tests/config/robocode.properties), so the battle waits about 3 s
+			// about 10 ms (see robocode.tests/config/robocode.properties), so the battle waits about 3 s.
+			// Sleeping 100 ms longer skips about 10 turns, well below the 30 turns that would disable the robot.
 			try {
-				Thread.sleep(3200);
+				Thread.sleep(3100);
 			} catch (InterruptedException e) {
 				// eat interrupt
 				e.printStackTrace(out);

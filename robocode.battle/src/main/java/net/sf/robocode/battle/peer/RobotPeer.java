@@ -789,6 +789,7 @@ public final class RobotPeer implements IRobotPeerBattle, IRobotPeer {
 			lastExecutionTime = -1;
 			currentExecutionTime = 0;
 			lateTurnTime = -1;
+			wakeupTime = 0;
 		}
 
 		status = new AtomicReference<RobotStatus>();
@@ -868,7 +869,7 @@ public final class RobotPeer implements IRobotPeerBattle, IRobotPeer {
 			// A robot that was woken in the last turn and is still running has not set its commands for that turn
 			// in time, so the turn is skipped, even if it goes to sleep before it is woken for this turn.
 			// The first turn has no last turn, as the robot was started for the round instead.
-			if (lastTurn >= 1 && currentExecutionTime == lastTurn && !isSleeping() && isRunning() && isAlive()) {
+			if (lastTurn >= 1 && wakeupTime == lastTurn && !isSleeping() && isRunning() && isAlive()) {
 				lateTurnTime = lastTurn;
 			}
 		}
