@@ -82,6 +82,7 @@ public class TestSpuriousWakeup extends RobocodeTestBed {
 				// look in the superclass
 			}
 		}
-		throw new NoSuchFieldException(name);
+		throw new NoSuchFieldException("The field '" + name + "' was not found in " + object.getClass().getName()
+				+ ". This test reads private fields of the engine, so update it if the field was renamed.");
 	}
 }

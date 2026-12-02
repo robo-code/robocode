@@ -12,15 +12,18 @@ import net.sf.robocode.test.helpers.Assert;
 import net.sf.robocode.test.helpers.RobocodeTestBed;
 import org.junit.jupiter.api.Test;
 import robocode.control.events.TurnEndedEvent;
+import tested.robots.SkipTurnsLate;
 
 
 /**
- * Tests that a robot running out of time gets SkippedTurnEvents for exactly the turns it skipped.
+ * Tests that a robot running out of time gets SkippedTurnEvents for exactly the turns it skipped, and none for a turn
+ * where it was asleep before its commands were loaded.
  *
  * @author Julian Kent (original)
+ * @author Flemming N. Larsen (contributor)
  */
 public class TestSkippedTurnsLate extends RobocodeTestBed {
-	private int lateTurns;
+	private int onTimeAfterLateTurn;
 	private int missedWakeups;
 	private final StringBuilder wrongSkips = new StringBuilder();
 
@@ -37,9 +40,19 @@ public class TestSkippedTurnsLate extends RobocodeTestBed {
 	@Override
 	public void onTurnEnded(TurnEndedEvent event) {
 		super.onTurnEnded(event);
+		final int turn = event.getTurnSnapshot().getTurn();
+
+		if (turn >= SkipTurnsLate.FIRST_LATE_TURN && turn <= SkipTurnsLate.LAST_LATE_TURN) {
+			// Hold the battle, so the late robot is asleep before its commands are loaded in the next turn
+			try {
+				Thread.sleep(150);
+			} catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+			}
+		}
 		for (String line : event.getTurnSnapshot().getRobots()[0].getOutputStreamSnapshot().split("\n")) {
-			if (line.startsWith("Late turn")) {
-				lateTurns++;
+			if (line.startsWith("On time after late turn")) {
+				onTimeAfterLateTurn++;
 			} else if (line.startsWith("Missed wake-up")) {
 				missedWakeups++;
 			} else if (line.startsWith("Wrong skipped turns")) {
@@ -51,7 +64,8 @@ public class TestSkippedTurnsLate extends RobocodeTestBed {
 	@Override
 	protected void runTeardown() {
 		Assert.assertTrue(wrongSkips.length() == 0, "The skipped turns were wrong:\n" + wrongSkips);
-		Assert.assertTrue(lateTurns > 0, "A late turn was not skipped when the robot was asleep before the next turn");
-		Assert.assertTrue(missedWakeups > 0, "The robot never missed a wake-up");
+		Assert.assertEquals(SkipTurnsLate.LAST_LATE_TURN - SkipTurnsLate.FIRST_LATE_TURN + 1, onTimeAfterLateTurn,
+				"Turns where the robot was asleep before its commands were loaded");
+		Assert.assertEquals(1, missedWakeups, "Turns where the robot missed the next wake-ups");
 	}
 }
