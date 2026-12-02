@@ -38,6 +38,9 @@ val releaseSteps = linkedMapOf<String, Task>()
 
 val sourceForgeFilesDir = "/home/frs/project/robocode/robocode"
 val sourceForgeVersionFile = "/home/project-web/robocode/htdocs/version/version.html"
+// The Robocode API documentation at https://robocode.sourceforge.io/docs/robocode/ (can be set, e.g. to test with)
+val sourceForgeJavadocDir = (project.findProperty("sourceforgeJavadocDir") as String?)
+    ?: "/home/project-web/robocode/htdocs/docs/robocode"
 val bloggerPostsUrl = "https://www.blogger.com/blog/posts/7868270166586050549"
 val sourceForgeNewsUrl = "https://sourceforge.net/p/robocode/news/"
 
@@ -45,18 +48,93 @@ fun sourceForgeSshKey(): File =
     file((project.findProperty("sourceforgeSshKey") as String?) ?: "${System.getProperty("user.home")}/.ssh/sourceforge")
 
 // Runs sftp commands on a SourceForge host with the SSH key, as SourceForge only accepts file uploads via SSH
-fun sourceForgeSftp(host: String, vararg commands: String) {
+fun sourceForgeSftp(host: String, vararg commands: String): String {
     val user = project.findProperty("sourceforgeUsername") as String?
-    val process = ProcessBuilder(
-        "sftp", "-i", sourceForgeSshKey().path,
-        "-o", "BatchMode=yes", "-o", "IdentitiesOnly=yes", "-o", "StrictHostKeyChecking=accept-new",
-        "-b", "-", "$user@$host"
-    ).redirectErrorStream(true).start()
-    process.outputStream.bufferedWriter().use { it.write(commands.joinToString("\n", postfix = "\n")) }
-    val output = process.inputStream.bufferedReader().readText()
-    if (process.waitFor() != 0) {
-        throw GradleException("sftp to $host failed:\n$output")
+    // The commands are given in a batch file, not on stdin. With many commands, sftp would otherwise fill the pipe
+    // of its output while we are still writing the commands, and both would wait for each other.
+    val batchFile = File.createTempFile("sftp-batch", ".txt")
+    try {
+        batchFile.writeText(commands.joinToString("\n", postfix = "\n"))
+        val process = ProcessBuilder(
+            "sftp", "-i", sourceForgeSshKey().path,
+            "-o", "BatchMode=yes", "-o", "IdentitiesOnly=yes", "-o", "StrictHostKeyChecking=accept-new",
+            "-b", batchFile.path, "$user@$host"
+        ).redirectErrorStream(true).start()
+        process.outputStream.close()
+        val output = process.inputStream.bufferedReader().readText()
+        if (process.waitFor() != 0) {
+            throw GradleException("sftp to $host failed:\n$output")
+        }
+        return output
+    } finally {
+        batchFile.delete()
     }
+}
+
+// The files and directories in a directory tree on a SourceForge host, deepest entries first. sftp cannot list a
+// tree in one go, so the directories are listed one level at a time. A missing directory gives empty lists.
+fun sourceForgeTree(host: String, dir: String): Pair<List<String>, List<String>> {
+    val files = mutableListOf<String>()
+    val dirs = mutableListOf<String>()
+    // Only lines like "drwxr-xr-x 1 fnl 48 15 Dec 2 19:15 name" are entries, not warnings from ssh
+    val entry = Regex("^([-dl])[rwxsStT-]{9}\\S*\\s.*\\s(\\S+)$")
+    var level = listOf(dir)
+    while (level.isNotEmpty()) {
+        // '-' ignores the error, if a directory does not exist. In batch mode, sftp echoes each command before
+        // its output, which tells what directory an entry is in.
+        val output = sourceForgeSftp(host, *level.map { "-ls -l \"$it\"" }.toTypedArray())
+        val next = mutableListOf<String>()
+        val existing = mutableListOf<String>()
+        var current: String? = null
+        output.lines().forEach { line ->
+            val command = Regex("^sftp> -?ls -l \"(.*)\"$").find(line)
+            if (command != null) {
+                current = command.groupValues[1].also { existing.add(it) }
+                return@forEach
+            }
+            val path = current ?: return@forEach
+            if (line.startsWith("Can't ls")) { // the directory does not exist
+                existing.remove(path)
+                current = null
+                return@forEach
+            }
+            val match = entry.find(line) ?: return@forEach
+            val name = match.groupValues[2].substringAfterLast('/')
+            if (name == "." || name == "..") return@forEach
+            if (match.groupValues[1] == "d") next.add("$path/$name") else files.add("$path/$name")
+        }
+        dirs.addAll(0, existing)
+        level = next
+    }
+    return files to dirs
+}
+
+// sftp on SourceForge has no "ls -d", so the parent directory is listed to see if it has the entry
+fun sourceForgeExists(host: String, path: String): Boolean {
+    val name = path.substringAfterLast('/')
+    return sourceForgeSftp(host, "-ls -l \"${path.substringBeforeLast('/')}\"").lines()
+        .any { !it.startsWith("sftp>") && Regex("^[-dl][rwxsStT-]{9}").containsMatchIn(it) && it.substringAfterLast(' ') == name }
+}
+
+// Renames a file or directory on a SourceForge host. Right after a directory is deleted, renaming to its name can fail
+// for a few seconds on SourceForge, so the rename is tried a few times.
+fun sourceForgeRename(host: String, from: String, to: String) {
+    repeat(5) { attempt ->
+        try {
+            sourceForgeSftp(host, "rename \"$from\" \"$to\"")
+            return
+        } catch (e: GradleException) {
+            if (attempt == 4) throw e
+            Thread.sleep(10_000)
+        }
+    }
+}
+
+// Deletes a directory tree on a SourceForge host, if it exists
+fun sourceForgeRemoveTree(host: String, dir: String) {
+    val (files, dirs) = sourceForgeTree(host, dir)
+    if (files.isEmpty() && dirs.isEmpty()) return
+    sourceForgeSftp(host, *(files.map { "-rm \"$it\"" } + dirs.map { "-rmdir \"$it\"" }).toTypedArray())
 }
 
 fun runCommand(vararg command: String): String {
@@ -363,6 +441,45 @@ tasks {
         }
     }
 
+    register("updateSourceForgeJavadoc") {
+        group = "publishing"
+        description = "Replaces the Robocode API documentation on SourceForge with the javadoc of robocode.api, " +
+                "and keeps the one it replaces as robocode_old"
+        dependsOn(":robocode.api:javadoc")
+        val javadocDir = project(":robocode.api").layout.buildDirectory.dir("docs/javadoc")
+        doLast {
+            val host = "web.sourceforge.net"
+            val localDir = javadocDir.get().asFile
+            val localFiles = localDir.walkTopDown().count { it.isFile }
+            val newDir = "${sourceForgeJavadocDir}_new"
+            val oldDir = "${sourceForgeJavadocDir}_old"
+
+            // Upload next to the current documentation, so the switch is only two renames
+            sourceForgeRemoveTree(host, newDir) // left over, if an earlier upload failed
+            sourceForgeSftp(
+                host,
+                "lcd \"${localDir.invariantSeparatorsPath}\"",
+                "mkdir \"$newDir\"",
+                "put -r * \"$newDir/\""
+            )
+            val uploadedFiles = sourceForgeTree(host, newDir).first.size
+            if (uploadedFiles != localFiles) {
+                throw GradleException("Only $uploadedFiles of $localFiles javadoc files were uploaded to $newDir, " +
+                        "so the documentation was not replaced")
+            }
+            sourceForgeRemoveTree(host, oldDir)
+            if (sourceForgeExists(host, oldDir)) {
+                throw GradleException("$oldDir could not be deleted, so the documentation was not replaced")
+            }
+            if (sourceForgeExists(host, sourceForgeJavadocDir)) {
+                sourceForgeRename(host, sourceForgeJavadocDir, oldDir)
+            }
+            sourceForgeRename(host, newDir, sourceForgeJavadocDir)
+            val url = "https://robocode.sourceforge.io" + sourceForgeJavadocDir.removePrefix("/home/project-web/robocode/htdocs")
+            println("$url/ now has the API documentation of ${project.version}")
+        }
+    }
+
     val prepareBlogPost by registering {
         group = "publishing"
         description = "Converts the release notes to HTML in build/release/blog-post.html for posting on Blogger"
@@ -408,7 +525,7 @@ tasks {
     register("release") {
         group = "publishing"
         description = "Full release: pre-flight checks, build, Maven Central, Chocolatey (Windows), GitHub Release, " +
-                "SourceForge, and blog post"
+                "SourceForge (files, version.html and javadoc), and blog post"
         dependsOn(validateReleaseCredentials)
         dependsOn(createGitHubRelease, updateSourceForgeVersion, prepareBlogPost)
         // Per-subproject publish tasks, closeAndRelease, builds, and ordering are wired in projectsEvaluated below
@@ -463,6 +580,10 @@ gradle.projectsEvaluated {
     releaseSteps["SourceForge upload"] = tasks.getByName("uploadToSourceForge")
     releaseSteps["SourceForge default download"] = tasks.getByName("setSourceForgeDefaultDownload")
     releaseSteps["SourceForge version.html"] = tasks.getByName("updateSourceForgeVersion")
+    val javadocUpdate = tasks.getByName("updateSourceForgeJavadoc")
+    javadocUpdate.mustRunAfter(ghRelease)
+    releaseTask.configure { dependsOn(javadocUpdate) }
+    releaseSteps["SourceForge javadoc"] = javadocUpdate
     releaseSteps["Blog post (build/release/blog-post.html)"] = tasks.getByName("prepareBlogPost")
 
     if (releaseRequested) {

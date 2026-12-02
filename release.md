@@ -8,7 +8,7 @@ Bump the version in `gradle.properties`, set the release date in `versions.md`, 
 (see [Step 2](#step-2--update-the-changelog)), commit, and push `main` without a tag
 (see [Step 3](#step-3--commit-and-push)). Then one command does everything: pre-flight checks → build →
 Maven Central → Chocolatey (Windows only) → GitHub Release → SourceForge (setup JAR, README.md, default download,
-`version.html`) → blog post HTML:
+`version.html`, API documentation) → blog post HTML:
 
 ```shell
 ./gradlew release
@@ -56,6 +56,7 @@ automated by GitHub Actions — see [Step 9](#step-9--publish-to-sourceforge) an
 | `robocode-{version}-setup.jar` + release notes | GitHub Release | `./gradlew createGitHubRelease` |
 | `robocode-{version}-setup.jar` + `README.md` | SourceForge Files (also the default download) | `./gradlew setSourceForgeDefaultDownload` |
 | `version.html` (read by Robocode to check for new versions) | SourceForge web (`robocode.sourceforge.io/version/`) | `./gradlew updateSourceForgeVersion` |
+| API documentation (javadoc of `robocode.api`) | SourceForge web (`robocode.sourceforge.io/docs/robocode/`) | `./gradlew updateSourceForgeJavadoc` |
 
 ---
 
@@ -301,6 +302,18 @@ This runs these steps in order, where each step only runs if the previous one su
    Robocode leads to this download.
 3. `updateSourceForgeVersion`: writes the version to `htdocs/version/version.html`. Installed versions of Robocode read
    this file to tell users about the new version, so it must be updated last.
+
+The API documentation is updated on its own:
+
+```shell
+./gradlew updateSourceForgeJavadoc
+```
+
+It uploads the javadoc of `robocode.api` to `htdocs/docs/robocode_new`, checks that all files were uploaded, and then
+renames `robocode` to `robocode_old` and `robocode_new` to `robocode`, so
+[robocode.sourceforge.io/docs/robocode/](https://robocode.sourceforge.io/docs/robocode/) is only replaced by complete
+documentation. The `robocode_old` from the release before is deleted first. To go back to the documentation before,
+rename the folders back with SFTP.
 
 ### Step 10 — Announce the release
 
