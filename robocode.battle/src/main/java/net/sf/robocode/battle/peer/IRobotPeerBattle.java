@@ -60,8 +60,6 @@ interface IRobotPeerBattle extends ContestantPeer {
 
 	void startRound(long millisWait, int nanosWait);
 
-	void checkSkippedTurn(boolean lastTurnLate);
-
 	void performLoadCommands();
 
 	void performMove(List<RobotPeer> robots, double zapEnergy);

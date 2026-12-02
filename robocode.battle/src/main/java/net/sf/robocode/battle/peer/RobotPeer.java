@@ -130,7 +130,12 @@ public final class RobotPeer implements IRobotPeerBattle, IRobotPeer {
 	// last and current execution time and detecting skipped turns
 	private int lastExecutionTime = -1;
 	private int currentExecutionTime;
-	private int skippedTurnTime = -1;
+	// the turn in which the robot was still running when its commands were loaded in the next turn
+	private int lateTurnTime = -1;
+	// the turn in which the battle last woke the robot
+	private int wakeupTime;
+	// whether the robot was late in the turn before it was last woken
+	private boolean lastTurnLate;
 
 	private boolean isExecFinishedAndDisabled;
 	private boolean isEnergyDrained;
@@ -494,9 +499,10 @@ public final class RobotPeer implements IRobotPeerBattle, IRobotPeer {
 			}
 		}
 
-		final boolean lastTurnLate = waitForNextTurn();
-
-		checkSkippedTurn(lastTurnLate);
+		// Skip the check when the wait was interrupted at the end of the round, as the robot was not woken for a turn
+		if (waitForNextTurn()) {
+			checkSkippedTurn();
+		}
 
 		// from battle to robot
 		final ExecCommands resCommands = new ExecCommands(this.commands.get(), false);
@@ -552,7 +558,7 @@ public final class RobotPeer implements IRobotPeerBattle, IRobotPeer {
 		return bulletUpdates.getAndSet(new ArrayList<BulletStatus>());
 	}
 
-	// Returns true if the robot took too long in its last turn
+	// Returns true if the battle woke the robot for a new turn, and false if the wait was interrupted
 	private boolean waitForNextTurn() {
 		synchronized (isSleeping) {
 			// Notify the battle that we are now asleep.
@@ -563,6 +569,7 @@ public final class RobotPeer implements IRobotPeerBattle, IRobotPeer {
 			// Notifying battle that we're asleep
 			// Sleeping and waiting for battle to wake us up.
 			// Keep waiting until waitWakeup() wakes us, so a spurious wakeup is ignored
+			boolean woken = true;
 			try {
 				while (isSleeping.get()) {
 					isSleeping.wait();
@@ -570,21 +577,25 @@ public final class RobotPeer implements IRobotPeerBattle, IRobotPeer {
 			} catch (InterruptedException e) {
 				// We are expecting this to happen when a round is ended!
 				isSleeping.set(false);
+				woken = false;
 
 				// Immediately reasserts the exception by interrupting the caller thread itself
 				Thread.currentThread().interrupt();
 			}
-			boolean late = skippedTurnTime == currentExecutionTime;
-			skippedTurnTime = -1;
-			// The battle thread is waiting in waitWakeup(), so the time cannot change while we read it
-			lastExecutionTime = currentExecutionTime;
-			currentExecutionTime = battle.getTime();
+			if (woken) {
+				lastTurnLate = lateTurnTime == currentExecutionTime;
+				lateTurnTime = -1;
+				// Use the turn in which the battle woke us. The battle may have moved on since, if this thread
+				// got to run late
+				lastExecutionTime = currentExecutionTime;
+				currentExecutionTime = wakeupTime;
+			}
 			// Notify battle thread, which is waiting in
 			// our wakeup() call, to return.
 			// It's quite possible, by the way, that we'll be back in sleep (above)
 			// before the battle thread actually wakes up
 			isSleeping.notifyAll();
-			return late;
+			return woken;
 		}
 	}
 
@@ -596,6 +607,7 @@ public final class RobotPeer implements IRobotPeerBattle, IRobotPeer {
 		synchronized (isSleeping) {
 			if (isSleeping()) {
 				// Wake up the thread
+				wakeupTime = battle.getTime();
 				isSleeping.set(false);
 				isSleeping.notifyAll();
 				try {
@@ -622,9 +634,6 @@ public final class RobotPeer implements IRobotPeerBattle, IRobotPeer {
 					if (!isSleeping() && isRunning()) {
 						isSleeping.wait(0, nanosWait);
 					}
-					if (!isSleeping() && isRunning() && skippedTurnTime < 0) {
-						skippedTurnTime = battle.getTime();
-					}
 				} catch (InterruptedException e) {
 					// Immediately reasserts the exception by interrupting the caller thread itself
 					Thread.currentThread().interrupt();
@@ -635,15 +644,22 @@ public final class RobotPeer implements IRobotPeerBattle, IRobotPeer {
 		}
 	}
 
-	public void checkSkippedTurn(boolean lastTurnLate) {
+	// Called on the robot thread when the battle has woken it for a new turn
+	private void checkSkippedTurn() {
 		int firstSkipped = lastExecutionTime + 1;
+		final boolean missedWakeup = currentExecutionTime > firstSkipped;
+
 		// Count the late turn too, unless the robot also missed the next wake-up
-		if (lastTurnLate && currentExecutionTime == firstSkipped) {
+		if (lastTurnLate && !missedWakeup) {
 			firstSkipped = lastExecutionTime;
 		}
 		int numSkippedTurns = currentExecutionTime - firstSkipped;
 		if (numSkippedTurns >= 1) {
-			events.get().clear(false);
+			// The events of the turns the robot was not woken for are outdated. A robot that was only late
+			// keeps the events of this turn, as it is on time for it.
+			if (missedWakeup) {
+				events.get().clear(false);
+			}
 
 			if (isAlive()) {
 				for (int skippedTurn = firstSkipped; skippedTurn < currentExecutionTime; skippedTurn++) {
@@ -772,7 +788,7 @@ public final class RobotPeer implements IRobotPeerBattle, IRobotPeer {
 		synchronized (isSleeping) {
 			lastExecutionTime = -1;
 			currentExecutionTime = 0;
-			skippedTurnTime = -1;
+			lateTurnTime = -1;
 		}
 
 		status = new AtomicReference<RobotStatus>();
@@ -846,6 +862,17 @@ public final class RobotPeer implements IRobotPeerBattle, IRobotPeer {
 	}
 
 	public void performLoadCommands() {
+		synchronized (isSleeping) {
+			final int lastTurn = battle.getTime() - 1;
+
+			// A robot that was woken in the last turn and is still running has not set its commands for that turn
+			// in time, so the turn is skipped, even if it goes to sleep before it is woken for this turn.
+			// The first turn has no last turn, as the robot was started for the round instead.
+			if (lastTurn >= 1 && currentExecutionTime == lastTurn && !isSleeping() && isRunning() && isAlive()) {
+				lateTurnTime = lastTurn;
+			}
+		}
+
 		currentCommands = commands.get();
 
 		fireBullets(currentCommands.getBullets());
