@@ -165,12 +165,18 @@ tasks {
             val ghOk = ProcessBuilder("gh", "auth", "status", "--active")
                 .redirectErrorStream(true).start().waitFor() == 0
 
+            // createGitHubRelease makes the tag on GitHub, so it must not exist there yet. This also catches a version
+            // that was not bumped, as the tag of the last release exists.
             val expectedTag = "v${project.version}"
-            val gitTagProc  = ProcessBuilder("git", "tag", "--points-at", "HEAD")
-                .redirectErrorStream(true).start()
-            val tagOk = gitTagProc.inputStream.bufferedReader().readLines()
-                .any { it.trim() == expectedTag }
-                .also { gitTagProc.waitFor() }
+            val remoteTagFree = runCatching { runCommand("git", "ls-remote", "--tags", "origin", "refs/tags/$expectedTag") }
+                .map { it.isBlank() }.getOrDefault(false)
+            // A local tag is not needed, but if there is one, it must be on the commit that is released
+            val localTagOk = runCatching { runCommand("git", "tag", "--list", expectedTag) }.getOrDefault("").isBlank() ||
+                runCatching { runCommand("git", "rev-parse", "$expectedTag^{commit}") == runCommand("git", "rev-parse", "HEAD") }
+                    .getOrDefault(false)
+            // Changes that are not committed would be built into the release, but not be in the tagged commit
+            val committedOk = runCatching { runCommand("git", "status", "--porcelain", "--untracked-files=no") }
+                .map { it.isBlank() }.getOrDefault(false)
 
             // gh release create makes the tag on GitHub from the HEAD commit, so the commit must be pushed
             val pushedProc = ProcessBuilder("git", "branch", "-r", "--contains", "HEAD")
@@ -202,7 +208,9 @@ tasks {
             if (!onWindows) println("  ⏭️  CHOCOLATEY_API_KEY (skipped — Chocolatey publish requires Windows)")
             println("  ${if (sshKeyOk) "✅" else "❌"} SourceForge SSH key ($sshKey)")
             println("  ${if (ghOk)  "✅" else "❌"} GitHub CLI (gh auth status)")
-            println("  ${if (tagOk) "✅" else "❌"} git tag $expectedTag on HEAD")
+            println("  ${if (remoteTagFree) "✅" else "❌"} $expectedTag is not released on GitHub yet")
+            println("  ${if (localTagOk) "✅" else "❌"} No local tag $expectedTag on another commit")
+            println("  ${if (committedOk) "✅" else "❌"} All changes are committed")
             println("  ${if (pushedOk) "✅" else "❌"} HEAD is pushed to origin")
             println("  ${if (releaseNotesOk) "✅" else "❌"} versions.md has a dated section for ${project.version}")
             println("  ${if (copyrightOk) "✅" else "❌"} Copyright year is $currentYear")
@@ -212,7 +220,10 @@ tasks {
                 listOfNotNull(
                     if (!sshKeyOk) "SourceForge SSH key not found: $sshKey (or set sourceforgeSshKey)" else null,
                     if (!ghOk)  "GitHub CLI (gh auth status)" else null,
-                    if (!tagOk) "git tag $expectedTag not found on HEAD — run: git tag $expectedTag" else null,
+                    if (!remoteTagFree) "The tag $expectedTag already exists on GitHub (or GitHub could not be reached) " +
+                            "— is the version in gradle.properties bumped?" else null,
+                    if (!localTagOk) "The local tag $expectedTag is not on HEAD — run: git tag -d $expectedTag" else null,
+                    if (!committedOk) "There are changes that are not committed — commit them first" else null,
                     if (!pushedOk) "HEAD is not pushed to origin — run: git push origin main" else null,
                     if (!releaseNotesOk) "versions.md has no section '## Version ${project.version} (<date>)'" else null,
                     if (!copyrightOk) "Copyright year is not $currentYear in ${outdatedCopyrightFiles.size} files " +
@@ -220,7 +231,7 @@ tasks {
                 )
             if (failures.isNotEmpty()) {
                 throw GradleException(
-                    "Release pre-flight failed — missing or invalid credentials:\n" +
+                    "Release pre-flight failed:\n" +
                     failures.joinToString("\n") { "  ❌ $it" } +
                     "\n\nSee release.md → Prerequisites for setup instructions."
                 )
@@ -265,6 +276,11 @@ tasks {
                 "--notes-file", unwrappedReleaseNotesFile.get().asFile.path,
                 "build/robocode-$version-setup.jar"
             )
+        }
+        doLast {
+            // Get the tag that GitHub made, so the local repository has it too
+            runCatching { runCommand("git", "fetch", "origin", "tag", "v$version", "--no-tags") }
+                .onFailure { println("Could not fetch the tag v$version — run: git fetch --tags") }
         }
     }
 

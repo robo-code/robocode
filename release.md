@@ -5,8 +5,8 @@
 **Option A — local release**
 
 Bump the version in `gradle.properties`, set the release date in `versions.md`, update the copyright year
-(see [Step 2](#step-2--update-the-changelog)), commit, tag HEAD, and push `main`
-(but not the tag, see [Step 3](#step-3--commit-and-tag)). Then one command does everything: pre-flight checks → build →
+(see [Step 2](#step-2--update-the-changelog)), commit, and push `main` without a tag
+(see [Step 3](#step-3--commit-and-push)). Then one command does everything: pre-flight checks → build →
 Maven Central → Chocolatey (Windows only) → GitHub Release → SourceForge (setup JAR, README.md, default download,
 `version.html`) → blog post HTML:
 
@@ -187,18 +187,21 @@ It sets the end year of the Robocode copyright notices (the `YYYY` in `Copyright
 pre-flight checks of `./gradlew release` and the release workflow on GitHub fail if a copyright notice does not end
 with the current year. Run `./gradlew checkCopyrightYear` to check it.
 
-### Step 3 — Commit and tag
+### Step 3 — Commit and push
 
 ```shell
 git add gradle.properties versions.md
-git commit -m "Release version 1.10.3"
-git tag v1.10.3
+git commit -m "Set the release date of version 1.10.3"
 git push origin main
 ```
 
-With the local release (Option A), push `main` but not the tag. `./gradlew release` creates the tag on GitHub together
-with the GitHub Release, and the release workflow then sees that the release exists and skips publishing. If the tag is
-pushed first, the release workflow publishes the release too (Option B).
+With the local release (Option A), do not create the tag. `./gradlew release` creates the tag on GitHub together with
+the GitHub Release from the HEAD commit, and fetches it afterwards. The release workflow then sees that the release
+exists and skips publishing. If the tag is pushed first, the release workflow publishes the release too (Option B).
+
+The pre-flight checks of `./gradlew release` fail, and nothing is published, if the tag already exists on
+GitHub (e.g. because the version in `gradle.properties` was not bumped), if a local tag of the version is on another
+commit, or if there are changes that are not committed or pushed.
 
 ### Step 4 — Build all artifacts
 
