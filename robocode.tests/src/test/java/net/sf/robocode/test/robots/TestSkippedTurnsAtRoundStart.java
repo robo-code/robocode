@@ -40,7 +40,10 @@ public class TestSkippedTurnsAtRoundStart extends RobocodeTestBed {
 	@Override
 	public void onTurnEnded(TurnEndedEvent event) {
 		super.onTurnEnded(event);
-		if (event.getTurnSnapshot().getRobots()[0].getOutputStreamSnapshot().contains(" in round 1")) {
+		// Look for the engine's "skipped turn" line, which is printed even if the robot is disabled for skipping
+		// too many turns
+		if (event.getTurnSnapshot().getRound() == 1
+				&& event.getTurnSnapshot().getRobots()[0].getOutputStreamSnapshot().contains(" skipped turn ")) {
 			skippedInSecondRound = true;
 		}
 	}
