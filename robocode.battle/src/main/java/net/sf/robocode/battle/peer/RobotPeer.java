@@ -87,6 +87,7 @@ public final class RobotPeer implements IRobotPeerBattle, IRobotPeer {
 	private IHostingRobotProxy robotProxy;
 	private AtomicReference<RobotStatus> status = new AtomicReference<RobotStatus>();
 	private AtomicReference<ExecCommands> commands = new AtomicReference<ExecCommands>();
+	// Lock each queue holder across mutations and swaps so a writer cannot append to a drained list.
 	private AtomicReference<EventQueue> events = new AtomicReference<EventQueue>(new EventQueue());
 	private AtomicReference<List<TeamMessage>> teamMessages = new AtomicReference<List<TeamMessage>>(
 			new ArrayList<TeamMessage>());
@@ -547,15 +548,21 @@ public final class RobotPeer implements IRobotPeerBattle, IRobotPeer {
 	}
 
 	private List<Event> readoutEvents() {
-		return events.getAndSet(new EventQueue());
+		synchronized (events) {
+			return events.getAndSet(new EventQueue());
+		}
 	}
 
 	private List<TeamMessage> readoutTeamMessages() {
-		return teamMessages.getAndSet(new ArrayList<TeamMessage>());
+		synchronized (teamMessages) {
+			return teamMessages.getAndSet(new ArrayList<TeamMessage>());
+		}
 	}
 
 	private List<BulletStatus> readoutBullets() {
-		return bulletUpdates.getAndSet(new ArrayList<BulletStatus>());
+		synchronized (bulletUpdates) {
+			return bulletUpdates.getAndSet(new ArrayList<BulletStatus>());
+		}
 	}
 
 	// Returns true if the battle woke the robot for a new turn, and false if the wait was interrupted
@@ -658,7 +665,9 @@ public final class RobotPeer implements IRobotPeerBattle, IRobotPeer {
 			// The events of the turns the robot was not woken for are outdated. A robot that was only late
 			// keeps the events of this turn, as it is on time for it.
 			if (missedWakeup) {
-				events.get().clear(false);
+				synchronized (events) {
+					events.get().clear(false);
+				}
 			}
 
 			if (isAlive()) {
@@ -1023,9 +1032,9 @@ public final class RobotPeer implements IRobotPeerBattle, IRobotPeer {
 	}
 
 	private void addTeamMessage(TeamMessage message) {
-		final List<TeamMessage> queue = teamMessages.get();
-
-		queue.add(message);
+		synchronized (teamMessages) {
+			teamMessages.get().add(message);
+		}
 	}
 
 	private boolean checkDispatchToMember(RobotPeer member, String recipient) {
@@ -1307,17 +1316,19 @@ public final class RobotPeer implements IRobotPeerBattle, IRobotPeer {
 	// TODO: Only add events to robots that are alive? + Remove checks if the Robot is alive before adding the event?
 	public void addEvent(Event event) {
 		if (isRunning()) {
-			final EventQueue queue = events.get();
+			synchronized (events) {
+				final EventQueue queue = events.get();
 
-			if ((queue.size() > EventManager.MAX_QUEUE_SIZE)
-					&& !(event instanceof DeathEvent || event instanceof WinEvent || event instanceof SkippedTurnEvent)) {
-				println(
-						"Not adding to " + statics.getShortName() + "'s queue, exceeded " + EventManager.MAX_QUEUE_SIZE
-						+ " events in queue.");
-				// clean up old stuff
-				queue.clear(battle.getTime() - EventManager.MAX_EVENT_STACK);
-			} else {
-				queue.add(event);
+				if ((queue.size() > EventManager.MAX_QUEUE_SIZE)
+						&& !(event instanceof DeathEvent || event instanceof WinEvent || event instanceof SkippedTurnEvent)) {
+					println(
+							"Not adding to " + statics.getShortName() + "'s queue, exceeded " + EventManager.MAX_QUEUE_SIZE
+							+ " events in queue.");
+					// clean up old stuff
+					queue.clear(battle.getTime() - EventManager.MAX_EVENT_STACK);
+				} else {
+					queue.add(event);
+				}
 			}
 		}
 	}
@@ -1797,7 +1808,9 @@ public final class RobotPeer implements IRobotPeerBattle, IRobotPeer {
 
 	void addBulletStatus(BulletStatus bulletStatus) {
 		if (isAlive()) {
-			bulletUpdates.get().add(bulletStatus);
+			synchronized (bulletUpdates) {
+				bulletUpdates.get().add(bulletStatus);
+			}
 		}
 	}
 

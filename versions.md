@@ -1,3 +1,10 @@
+## Unreleased
+
+### Bugfix
+
+- A robot could intermittently miss team messages, battle events, or bullet updates when its thread read its
+  inbox while the battle thread was adding to it. Adding and reading now use the same lock for each inbox.
+
 ## Version 1.13.0 (02-Dec-2026)
 
 Thanks go to [Henrique Valle de Lima](https://github.com/henrivalle) for finding and fixing #132, #133, #134, #137,
