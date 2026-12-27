@@ -11,11 +11,11 @@ package net.sf.robocode.ui.editor;
 import net.sf.robocode.io.FileUtil;
 import net.sf.robocode.io.Logger;
 import net.sf.robocode.repository.CodeSizeCalculator;
-import net.sf.robocode.ui.dialog.ConsoleDialog;
-import net.sf.robocode.ui.dialog.WindowUtil;
 
+import java.io.BufferedReader;
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStreamReader;
 
 
 /**
@@ -40,16 +40,9 @@ public class RobocodeCompiler {
 	public void compile(String directory, String fileName) {
 		fileName = FileUtil.quoteFileName(fileName);
 
-		ConsoleDialog console;
+		CompilerOutputPanel output = editor.getCompilerOutput();
 
-		if (editor != null) {
-			console = new ConsoleDialog(editor, "Compiling", false);
-		} else {
-			console = new ConsoleDialog();
-		}
-		console.setSize(500, 400);
-		console.setText("Compiling...\n");
-		WindowUtil.centerShow(editor, console);
+		output.start("Compiling...");
 
 		try {
 			StringBuffer command = new StringBuffer(compilerBinary).append(' ').append(compilerOptions).append(' ').append(compilerClassPath).append(' ').append(
@@ -64,27 +57,32 @@ public class RobocodeCompiler {
 			Process p = pb.start();
 
 			// The waitFor() must done after reading the input and error stream of the process
-			console.processStream(p.getInputStream());
+			try (BufferedReader reader = new BufferedReader(new InputStreamReader(p.getInputStream()))) {
+				String line;
+				while ((line = reader.readLine()) != null) {
+					// The -verbose option, which is used by default, writes a line in brackets for each class
+					if (!line.startsWith("[")) {
+						output.append(line);
+					}
+				}
+			}
 			p.waitFor();
 
 			if (p.exitValue() == 0) {
-				console.append("Compiled successfully.\n");
-				console.setTitle("Compiled successfully.");
+				output.setStatus("Compiled successfully");
 			} else {
-				console.append("Compile Failed (" + p.exitValue() + ")\n");
-				console.setTitle("Compile failed.");
+				output.setStatus("Compile failed (" + p.exitValue() + ")");
 			}
 		} catch (IOException e) {
-			console.append("Unable to compile!\n");
-			console.append("Exception was: " + e + "\n");
-			console.append("Does " + compilerBinary + " exist?\n");
-			console.setTitle("Exception while compiling");
+			output.append("Unable to compile!");
+			output.append("Exception was: " + e);
+			output.append("Does " + compilerBinary + " exist?");
+			output.setStatus("Exception while compiling");
 		} catch (InterruptedException e) {
 			// Immediately reasserts the exception by interrupting the caller thread itself
 			Thread.currentThread().interrupt();
 
-			console.append("Compile interrupted.\n");
-			console.setTitle("Compile interrupted.");
+			output.setStatus("Compile interrupted");
 		}
 
 		Integer codesize = CodeSizeCalculator.getDirectoryCodeSize(new File(directory));
@@ -101,11 +99,8 @@ public class RobocodeCompiler {
 				weightClass = "NanoBot  (codesize < 250 bytes)";
 			}
 
-            String sb = "\n\n---- Codesize ----\n" +
-                    "Codesize: " + codesize + " bytes\n" +
-                    "Robot weight class: " + weightClass + '\n';
-			
-			console.append(sb);
+			output.append("Codesize: " + codesize + " bytes");
+			output.append("Robot weight class: " + weightClass);
 		}
 	}
 }

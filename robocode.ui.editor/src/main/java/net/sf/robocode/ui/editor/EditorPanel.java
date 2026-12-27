@@ -17,15 +17,16 @@ import org.fife.ui.rsyntaxtextarea.TokenTypes;
 import org.fife.ui.rtextarea.Gutter;
 import org.fife.ui.rtextarea.RTextScrollPane;
 
+import javax.swing.BorderFactory;
+import javax.swing.JLabel;
 import javax.swing.JPanel;
-import javax.swing.JTextField;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Font;
 
 
 /**
- * Editor panel containing an editor pane with line numbers, and a status field. It shows the current editor theme.
+ * Editor panel containing an editor pane with line numbers, and a status line. It shows the current editor theme.
  *
  * @author Flemming N. Larsen (original)
  */
@@ -34,17 +35,18 @@ public class EditorPanel extends JPanel {
 
 	private final EditorPane editorPane = new EditorPane();
 	private final RTextScrollPane scrollPane = new RTextScrollPane(editorPane);
-	private final JTextField statusTextField = new JTextField();
+	private final JLabel statusLabel = new JLabel();
 
 	private final IEditorThemeChangeListener themeListener = this::applyTheme;
 
 	public EditorPanel() {
 		super(new BorderLayout());
 
-		statusTextField.setEditable(false);
+		statusLabel.setOpaque(true);
+		statusLabel.setBorder(BorderFactory.createEmptyBorder(3, 6, 3, 6));
 
 		add(scrollPane, BorderLayout.CENTER);
-		add(statusTextField, BorderLayout.SOUTH);
+		add(statusLabel, BorderLayout.SOUTH);
 
 		editorPane.addCaretListener(e -> updateStatus());
 
@@ -80,7 +82,7 @@ public class EditorPanel extends JPanel {
 		int line = editorPane.getCaretLineNumber() + 1;
 		int column = editorPane.getCaretOffsetFromLineStart() + 1;
 
-		statusTextField.setText("Line: " + line + " Column: " + column);
+		statusLabel.setText("Line: " + line + ", Column: " + column);
 	}
 
 	private void applyTheme() {
@@ -105,6 +107,9 @@ public class EditorPanel extends JPanel {
 		Gutter gutter = scrollPane.getGutter();
 		Color gutterBackground = theme.getLineNumberBackgroundColor();
 		Color gutterForeground = theme.getLineNumberTextColor();
+
+		statusLabel.setBackground(gutterBackground);
+		statusLabel.setForeground(gutterForeground);
 
 		gutter.setBackground(gutterBackground);
 		gutter.setBorderColor(gutterBackground);

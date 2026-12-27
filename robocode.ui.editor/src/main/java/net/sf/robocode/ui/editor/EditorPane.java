@@ -102,4 +102,16 @@ public class EditorPane extends RSyntaxTextArea {
 	public void selectAndShow(int start, int end) {
 		RSyntaxUtilities.selectAndPossiblyCenter(this, new DocumentRange(start, end), true);
 	}
+
+	/**
+	 * Moves the cursor to the start of a line and makes sure it is visible.
+	 *
+	 * @param line is the line number, where the first line is 1. The last line is used if the line does not exist.
+	 */
+	public void goToLine(int line) {
+		int index = Math.max(0, Math.min(line, getLineCount()) - 1);
+		int offset = getDocument().getDefaultRootElement().getElement(index).getStartOffset();
+
+		selectAndShow(offset, offset);
+	}
 }

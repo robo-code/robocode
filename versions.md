@@ -10,10 +10,15 @@ We have run more tests of Robocode, including tests that compare it with Robocod
 - A robot with less than 0.1 energy could fire a bullet with the energy it had left, although the smallest bullet costs 0.1 energy. It can no longer fire, so `setFireBullet()` and `fireBullet()` return `null`, and it keeps its energy. A robot with at least 0.1 energy fires as before, also when it asks for more power than it has energy left. The tests with the Robocode API Bridge revealed this bug.
 - The Robot Editor was very slow with large source files, and with very large files the syntax highlighting stopped working. A file with 20,000 lines now opens right away.
 - "Replace All" in the Robot Editor failed or inserted the wrong text when the replacement text contained `$` or `\`. These characters are now only special when using regular expressions.
+- "Exit" in the File menu of the Robot Editor did not ask to save the changed files.
+- "Save" in the Robot Editor could be disabled for a changed file after switching to it from another file.
 - A source file in the Robot Editor was not marked as changed after undoing changes that had been saved.
 
 ### Changes
 
+- The Robot Editor shows the open files in tabs instead of windows inside the window. Use Ctrl+W (Cmd+W on macOS) or the cross on a tab to close it. Opening a file that is already open shows its tab.
+- The output of the compiler is shown below the source code instead of in a dialog. Click on an error to go to its line. The lines that the `-verbose` option of the compiler writes for each class are not shown.
+- The new "Robocode Dark Theme" can be selected with "Change Editor Theme" in the View menu.
 - Code blocks and comments can be folded in the Robot Editor. Move the mouse to the right of the line numbers to see the fold icons.
 - The Robot Editor shows the bracket that matches the one at the cursor.
 - "Replace All" in the Robot Editor can be undone.

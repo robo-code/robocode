@@ -13,12 +13,15 @@ import net.sf.robocode.ui.editor.theme.EditorThemePropertiesManager;
 import static net.sf.robocode.ui.util.ShortcutUtil.MENU_SHORTCUT_KEY_MASK;
 
 import javax.swing.*;
+import javax.swing.event.MenuEvent;
+import javax.swing.event.MenuListener;
 
 import java.awt.*;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
+import java.util.List;
 
 
 /**
@@ -86,8 +89,6 @@ public class RobocodeEditorMenuBar extends JMenuBar {
 				windowCloseActionPerformed();
 			} else if (source == RobocodeEditorMenuBar.this.getWindowCloseAllMenuItem()) {
 				windowCloseAllActionPerformed();
-			} else if (source == RobocodeEditorMenuBar.this.getWindowWindowsDialogMenuItem()) {
-				windowMoreWindowsActionPerformed();
 			} else if (source == RobocodeEditorMenuBar.this.getViewEditorThemeConfigDialogMenuItem()) {
 				viewEditorThemeConfigDialogActionPerformed();
 			}
@@ -134,8 +135,6 @@ public class RobocodeEditorMenuBar extends JMenuBar {
 	private JMenu windowMenu;
 	private JMenuItem windowCloseMenuItem;
 	private JMenuItem windowCloseAllMenuItem;
-	private JMenuItem windowWindowsDialogMenuItem;
-	private MoreWindowsDialog moreWindowsDialog;
 
 	// Help menu
 	private JMenu helpMenu;
@@ -184,28 +183,19 @@ public class RobocodeEditorMenuBar extends JMenuBar {
 	}
 
 	private void fileExitActionPerformed() {
-		editor.dispose();
+		editor.close();
 	}
 
 	private void fileNewJavaFileActionPerformed() {
 		editor.createNewJavaFile();
-
-		getFileSaveMenuItem().setEnabled(true);
-		getFileSaveAsMenuItem().setEnabled(true);
 	}
 
 	private void fileNewRobotActionPerformed() {
 		editor.createNewRobot();
-
-		getFileSaveMenuItem().setEnabled(true);
-		getFileSaveAsMenuItem().setEnabled(true);
 	}
 
 	private void fileNewJuniorRobotActionPerformed() {
 		editor.createNewJuniorRobot();
-
-		getFileSaveMenuItem().setEnabled(true);
-		getFileSaveAsMenuItem().setEnabled(true);
 	}
 
 	private void fileOpenActionPerformed() {
@@ -289,21 +279,15 @@ public class RobocodeEditorMenuBar extends JMenuBar {
 	private void windowCloseActionPerformed() {
 		EditWindow editWindow = editor.getActiveWindow();
 		if (editWindow != null) {
-			editWindow.doDefaultCloseAction();
+			editWindow.close();
 		}
 	}
 
 	private void windowCloseAllActionPerformed() {
-		JInternalFrame[] frames = editor.getDesktopPane().getAllFrames();
-		if (frames != null) {
-			for (JInternalFrame frame : frames) {
-				frame.doDefaultCloseAction();
-			}
+		for (EditWindow window : editor.getEditWindows()) {
+			editor.showTab(window); // Show the file that the user might be asked to save
+			window.close();
 		}
-	}
-
-	private void windowMoreWindowsActionPerformed() {
-		getMoreWindowsDialog().setVisible(true);
 	}
 
 	private void viewEditorThemeConfigDialogActionPerformed() {
@@ -649,16 +633,44 @@ public class RobocodeEditorMenuBar extends JMenuBar {
 			windowMenu = new JMenu();
 			windowMenu.setText("Window");
 			windowMenu.setMnemonic('W');
-			// If you add more items to this menu, you need to update the
-			// constants in WindowMenuItem, too, or the dynamic part of the
-			// window menu won't operate correctly.
+			windowMenu.addMenuListener(new MenuListener() {
+				@Override
+				public void menuSelected(MenuEvent e) {
+					updateWindowMenu();
+				}
+
+				@Override
+				public void menuDeselected(MenuEvent e) {}
+
+				@Override
+				public void menuCanceled(MenuEvent e) {}
+			});
 			windowMenu.add(getWindowCloseMenuItem());
 			windowMenu.add(getWindowCloseAllMenuItem());
-			windowMenu.addSeparator();
-			// stuff will be inserted here...
-			windowMenu.add(getWindowWindowsDialogMenuItem());
 		}
 		return windowMenu;
+	}
+
+	/** Lists the open files in the menu, where the first 9 can be selected with the keys 1 to 9. */
+	private void updateWindowMenu() {
+		windowMenu.removeAll();
+		windowMenu.add(getWindowCloseMenuItem());
+		windowMenu.add(getWindowCloseAllMenuItem());
+
+		List<EditWindow> windows = editor.getEditWindows();
+		if (!windows.isEmpty()) {
+			windowMenu.addSeparator();
+		}
+		for (int i = 0; i < windows.size(); i++) {
+			EditWindow window = windows.get(i);
+			JMenuItem item = new JCheckBoxMenuItem((i + 1) + " " + window.getTitle(), window == editor.getActiveWindow());
+			if (i < 9) {
+				item.setMnemonic(KeyEvent.VK_1 + i);
+			}
+			item.setToolTipText(window.getFileName());
+			item.addActionListener(e -> editor.showTab(window));
+			windowMenu.add(item);
+		}
 	}
 
 	private JMenuItem getWindowCloseMenuItem() {
@@ -666,6 +678,7 @@ public class RobocodeEditorMenuBar extends JMenuBar {
 			windowCloseMenuItem = new JMenuItem();
 			windowCloseMenuItem.setText("Close");
 			windowCloseMenuItem.setMnemonic('C');
+			windowCloseMenuItem.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_W, MENU_SHORTCUT_KEY_MASK));
 			windowCloseMenuItem.addActionListener(eventHandler);
 		}
 		return windowCloseMenuItem;
@@ -680,21 +693,6 @@ public class RobocodeEditorMenuBar extends JMenuBar {
 			windowCloseAllMenuItem.addActionListener(eventHandler);
 		}
 		return windowCloseAllMenuItem;
-	}
-
-	private JMenuItem getWindowWindowsDialogMenuItem() {
-		if (windowWindowsDialogMenuItem == null) {
-			windowWindowsDialogMenuItem = new WindowMenuItem();
-			windowWindowsDialogMenuItem.addActionListener(eventHandler);
-		}
-		return windowWindowsDialogMenuItem;
-	}
-
-	public MoreWindowsDialog getMoreWindowsDialog() {
-		if (moreWindowsDialog == null) {
-			moreWindowsDialog = new MoreWindowsDialog(editor);
-		}
-		return moreWindowsDialog;
 	}
 
 	private void helpRobocodeApiActionPerformed() {

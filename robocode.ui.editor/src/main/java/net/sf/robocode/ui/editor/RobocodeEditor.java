@@ -21,9 +21,10 @@ import javax.swing.*;
 import javax.swing.filechooser.FileFilter;
 import java.awt.*;
 import java.awt.event.*;
-import java.beans.PropertyVetoException;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
 
 
 /**
@@ -38,16 +39,13 @@ public class RobocodeEditor extends JFrame implements Runnable, IRobocodeEditor 
 	private static final int MAX_PACKAGE_NAME_LENGTH = 16;
 	private static final int MAX_ROBOT_NAME_LENGTH = 32;
 
-	private JPanel robocodeEditorContentPane;
-
 	private RobocodeEditorMenuBar robocodeEditorMenuBar;
-	private JDesktopPane desktopPane;
 
-	private final Point origin = new Point();
+	private final JTabbedPane tabs = new JTabbedPane();
+	private final CompilerOutputPanel compilerOutput = new CompilerOutputPanel(this::openLocation);
+	private final JSplitPane splitPane = new JSplitPane(JSplitPane.VERTICAL_SPLIT, tabs, compilerOutput);
+
 	private final File robotsDirectory;
-
-	private JToolBar statusBar;
-	private JLabel lineLabel;
 
 	private File editorDirectory;
 	private final IRepositoryManager repositoryManager;
@@ -77,55 +75,55 @@ public class RobocodeEditor extends JFrame implements Runnable, IRobocodeEditor 
 		initialize();
 	}
 
-	public void addPlaceShowFocus(JInternalFrame internalFrame) {
-		getDesktopPane().add(internalFrame);
+	private void addTab(EditWindow window) {
+		tabs.addTab(null, window);
+		tabs.setTabComponentAt(tabs.indexOfComponent(window), new TabTitle(window));
+		updateTab(window);
+		showTab(window);
+	}
 
-		// Center a window
-		Dimension screenSize = getDesktopPane().getSize();
-		Dimension size = internalFrame.getSize();
+	void showTab(EditWindow window) {
+		tabs.setSelectedComponent(window);
+		// The tabbed pane takes the focus when the tab is selected
+		SwingUtilities.invokeLater(window::requestFocus);
+	}
 
-		if (size.height > screenSize.height) {
-			size.height = screenSize.height;
-		}
-		if (size.width > screenSize.width) {
-			size.width = screenSize.width;
-		}
+	void removeTab(EditWindow window) {
+		tabs.remove(window);
+	}
 
-		if (origin.x + size.width > screenSize.width) {
-			origin.x = 0;
-		}
-		if (origin.y + size.height > screenSize.height) {
-			origin.y = 0;
-		}
-		internalFrame.setLocation(origin);
-		origin.x += 10;
-		origin.y += 10;
-
-		internalFrame.setVisible(true);
-		getDesktopPane().moveToFront(internalFrame);
-		if (internalFrame instanceof EditWindow) {
-			((EditWindow) internalFrame).getEditorPane().requestFocus();
-		} else {
-			internalFrame.requestFocus();
-		}
-
-		// Make sure the internal frame is being maximized to fit the window when it is opened
-		try {
-			internalFrame.setMaximum(true);
-		} catch (PropertyVetoException e) {
-			Logger.logError(e);
+	/** Updates the title of the tab and the menu to the state of the file. */
+	void updateTab(EditWindow window) {
+		int index = tabs.indexOfComponent(window);
+		if (index >= 0) { // Not when a file is being loaded
+			((TabTitle) tabs.getTabComponentAt(index)).setTitle(window.getTitle());
+			tabs.setToolTipTextAt(index, window.getFileName());
+			updateSaveMenuItems();
 		}
 	}
 
+	private void updateSaveMenuItems() {
+		EditWindow window = getActiveWindow();
+
+		getRobocodeEditorMenuBar().getFileSaveMenuItem().setEnabled(
+				window != null && (window.modified || window.getFileName() == null));
+		getRobocodeEditorMenuBar().getFileSaveAsMenuItem().setEnabled(window != null);
+	}
+
+	List<EditWindow> getEditWindows() {
+		List<EditWindow> windows = new ArrayList<>();
+		for (int i = 0; i < tabs.getTabCount(); i++) {
+			windows.add((EditWindow) tabs.getComponentAt(i));
+		}
+		return windows;
+	}
+
 	public boolean close() {
-		JInternalFrame[] frames = getDesktopPane().getAllFrames();
-		if (frames != null) {
-			for (JInternalFrame frame : frames) {
-				if (frame != null) {
-					frame.moveToFront();
-					if ((frame instanceof EditWindow) && !((EditWindow) frame).fileSave(true)) {
-						return false;
-					}
+		for (EditWindow window : getEditWindows()) {
+			if (window.modified) {
+				tabs.setSelectedComponent(window); // Show the file that the user is asked to save
+				if (!window.fileSave(true)) {
+					return false;
 				}
 			}
 		}
@@ -188,7 +186,7 @@ public class RobocodeEditor extends JFrame implements Runnable, IRobocodeEditor 
 
 		editWindow.getEditorPane().load(template);
 
-		addPlaceShowFocus(editWindow);
+		addTab(editWindow);
 	}
 
 	public void createNewRobot() {
@@ -404,7 +402,7 @@ public class RobocodeEditor extends JFrame implements Runnable, IRobocodeEditor 
 
 		editWindow.getEditorPane().load(template);
 
-		addPlaceShowFocus(editWindow);
+		addTab(editWindow);
 		if (repositoryManager != null) {
 			repositoryManager.refresh();
 		}
@@ -419,50 +417,11 @@ public class RobocodeEditor extends JFrame implements Runnable, IRobocodeEditor 
 	}
 
 	public EditWindow getActiveWindow() {
-		JInternalFrame[] frames = getDesktopPane().getAllFrames();
-		EditWindow editWindow = null;
-
-		if (frames != null) {
-			for (JInternalFrame frame : frames) {
-				if (frame.isSelected()) {
-					if (frame instanceof EditWindow) {
-						editWindow = (EditWindow) frame;
-					}
-					break;
-				}
-			}
-		}
-		return editWindow;
+		return (EditWindow) tabs.getSelectedComponent();
 	}
 
 	public RobocodeCompiler getCompiler() {
 		return Container.getComponent(RobocodeCompilerFactory.class).createCompiler(this);
-	}
-
-	public JDesktopPane getDesktopPane() {
-		if (desktopPane == null) {
-			desktopPane = new JDesktopPane();
-			desktopPane.setBackground(Color.GRAY);
-			desktopPane.setPreferredSize(new Dimension(750, 550));
-		}
-		return desktopPane;
-	}
-
-	private JLabel getLineLabel() {
-		if (lineLabel == null) {
-			lineLabel = new JLabel();
-		}
-		return lineLabel;
-	}
-
-	private JPanel getRobocodeEditorContentPane() {
-		if (robocodeEditorContentPane == null) {
-			robocodeEditorContentPane = new JPanel();
-			robocodeEditorContentPane.setLayout(new BorderLayout());
-			robocodeEditorContentPane.add(getDesktopPane(), "Center");
-			robocodeEditorContentPane.add(getStatusBar(), "South");
-		}
-		return robocodeEditorContentPane;
 	}
 
 	private RobocodeEditorMenuBar getRobocodeEditorMenuBar() {
@@ -472,40 +431,11 @@ public class RobocodeEditor extends JFrame implements Runnable, IRobocodeEditor 
 		return robocodeEditorMenuBar;
 	}
 
-	private JToolBar getStatusBar() {
-		if (statusBar == null) {
-			statusBar = new JToolBar();
-			statusBar.setLayout(new BorderLayout());
-			statusBar.add(getLineLabel(), BorderLayout.WEST);
-		}
-		return statusBar;
-	}
-
 	public FindReplaceDialog getFindReplaceDialog() {
 		if (findReplaceDialog == null) {
 			findReplaceDialog = new FindReplaceDialog(this);
 		}
 		return findReplaceDialog;
-	}
-
-	public void addToWindowMenu(EditWindow window) {
-		WindowMenuItem item = new WindowMenuItem(window, getRobocodeEditorMenuBar().getWindowMenu());
-
-		getRobocodeEditorMenuBar().getMoreWindowsDialog().addWindowItem(item);
-	}
-
-	public void removeFromWindowMenu(EditWindow window) {
-		for (Component c : getRobocodeEditorMenuBar().getWindowMenu().getMenuComponents()) {
-			if (c instanceof WindowMenuItem) {
-				WindowMenuItem item = (WindowMenuItem) c;
-
-				if (item.getEditWindow() == window) {
-					getRobocodeEditorMenuBar().getWindowMenu().remove(item);
-					getRobocodeEditorMenuBar().getMoreWindowsDialog().removeWindowItem(item);
-					break;
-				}
-			}
-		}
 	}
 
 	private void initialize() {
@@ -519,7 +449,22 @@ public class RobocodeEditor extends JFrame implements Runnable, IRobocodeEditor 
 		setIconImage(ImageUtil.getImage("/net/sf/robocode/ui/icons/robocode-icon.png"));
 		setTitle("Robot Editor");
 		setJMenuBar(getRobocodeEditorMenuBar());
-		setContentPane(getRobocodeEditorContentPane());
+
+		compilerOutput.setVisible(false);
+		compilerOutput.addComponentListener(new ComponentAdapter() {
+			@Override
+			public void componentShown(ComponentEvent e) {
+				splitPane.setDividerLocation(0.7);
+			}
+		});
+		splitPane.setResizeWeight(1); // The source code gets the space when the window is resized
+		splitPane.setBorder(null);
+		splitPane.setPreferredSize(new Dimension(900, 700));
+		setContentPane(splitPane);
+
+		tabs.setTabLayoutPolicy(JTabbedPane.SCROLL_TAB_LAYOUT);
+		tabs.addChangeListener(e -> updateSaveMenuItems());
+
 		addComponentListener(eventHandler);
 	}
 
@@ -559,33 +504,61 @@ public class RobocodeEditor extends JFrame implements Runnable, IRobocodeEditor 
 		int rv = chooser.showOpenDialog(this);
 
 		if (rv == JFileChooser.APPROVE_OPTION) {
-			String robotFilename = chooser.getSelectedFile().getPath();
-
 			editorDirectory = chooser.getSelectedFile().getParentFile();
 
-			BufferedReader bufferedReader = null;
-			InputStreamReader inputStreamReader = null;
-			FileInputStream fileInputStream = null;
+			openFile(chooser.getSelectedFile());
+		}
+	}
 
-			try {
-				fileInputStream = new FileInputStream(robotFilename);
-				inputStreamReader = new InputStreamReader(fileInputStream, StandardCharsets.UTF_8);
-				bufferedReader = new BufferedReader(inputStreamReader);
-
-				EditWindow editWindow = new EditWindow(repositoryManager, this, robotsDirectory);
-
-				editWindow.getEditorPane().load(bufferedReader);
-
-				editWindow.setFileName(robotFilename);
-
-				addPlaceShowFocus(editWindow);
-			} catch (Exception e) {
-				JOptionPane.showMessageDialog(this, e.toString());
-				Logger.logError(e);
-			} finally {
-				FileUtil.cleanupStream(bufferedReader);
+	/**
+	 * Shows the tab of a file, which is opened if it is not already.
+	 *
+	 * @return the tab or null if the file could not be read.
+	 */
+	EditWindow openFile(File file) {
+		for (EditWindow window : getEditWindows()) {
+			if (window.getFileName() != null && isSameFile(new File(window.getFileName()), file)) {
+				showTab(window);
+				return window;
 			}
 		}
+
+		EditWindow window = new EditWindow(repositoryManager, this, robotsDirectory);
+
+		try (Reader reader = new BufferedReader(
+				new InputStreamReader(new FileInputStream(file), StandardCharsets.UTF_8))) {
+			window.getEditorPane().load(reader);
+		} catch (IOException e) {
+			JOptionPane.showMessageDialog(this, e.toString());
+			Logger.logError(e);
+			return null;
+		}
+		window.setFileName(file.getPath());
+		addTab(window);
+		return window;
+	}
+
+	private static boolean isSameFile(File a, File b) {
+		try {
+			return a.getCanonicalFile().equals(b.getCanonicalFile());
+		} catch (IOException e) {
+			return a.equals(b);
+		}
+	}
+
+	void openLocation(CompilerMessage message) {
+		File file = new File(message.getFileName());
+		if (!file.isAbsolute()) {
+			file = new File(FileUtil.getCwd(), message.getFileName()); // The compiler runs in this directory
+		}
+		EditWindow window = openFile(file);
+		if (window != null) {
+			window.getEditorPane().goToLine(message.getLine());
+		}
+	}
+
+	CompilerOutputPanel getCompilerOutput() {
+		return compilerOutput;
 	}
 
 	public void extractRobot() {
@@ -620,14 +593,6 @@ public class RobocodeEditor extends JFrame implements Runnable, IRobocodeEditor 
 		}
 	}
 
-	public void setLineStatus(int line) {
-		if (line >= 0) {
-			getLineLabel().setText("Line: " + (line + 1));
-		} else {
-			getLineLabel().setText("");
-		}
-	}
-
 	public void showHelpApi() {
 		String helpurl = "file:" + new File(FileUtil.getCwd(), "").getAbsoluteFile() + File.separator + "javadoc"
 				+ File.separator + "index.html";
@@ -640,8 +605,20 @@ public class RobocodeEditor extends JFrame implements Runnable, IRobocodeEditor 
 		}
 	}
 
-	public void setSaveFileMenuItemsEnabled(boolean enabled) {
-		robocodeEditorMenuBar.getFileSaveAsMenuItem().setEnabled(enabled);
-		robocodeEditorMenuBar.getFileSaveMenuItem().setEnabled(enabled);
+
+	/** The title of a tab with a button for closing it. */
+	private class TabTitle extends JPanel {
+		private final JLabel label = new JLabel();
+
+		TabTitle(EditWindow window) {
+			super(new FlowLayout(FlowLayout.LEFT, 4, 0));
+			setOpaque(false);
+			add(label);
+			add(CloseButton.create("Close", window::close));
+		}
+
+		void setTitle(String title) {
+			label.setText(title);
+		}
 	}
 }

@@ -15,10 +15,9 @@ import net.sf.robocode.repository.IRepositoryManager;
 import javax.swing.*;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
-import javax.swing.event.InternalFrameAdapter;
-import javax.swing.event.InternalFrameEvent;
 import javax.swing.filechooser.FileFilter;
 
+import java.awt.BorderLayout;
 import java.io.BufferedWriter;
 import java.io.File;
 import java.io.FileOutputStream;
@@ -29,12 +28,14 @@ import java.util.StringTokenizer;
 
 
 /**
+ * A tab in the Robot Editor with a source file.
+ *
  * @author Mathew A. Nelson (original)
  * @author Flemming N. Larsen (contributor)
  * @author Matthew Reeder (contributor)
  */
 @SuppressWarnings("serial")
-public class EditWindow extends JInternalFrame {
+public class EditWindow extends JPanel {
 
 	private String fileName;
 	private String robotName;
@@ -42,14 +43,27 @@ public class EditWindow extends JInternalFrame {
 	private final RobocodeEditor editor;
 	private final IRepositoryManager repositoryManager;
 	private final File robotsDirectory;
-	private EditorPanel editorPanel;
+	private final EditorPanel editorPanel = new EditorPanel();
 
 	public EditWindow(IRepositoryManager repositoryManager, RobocodeEditor editor, File robotsDirectory) {
-		super("Edit Window", true, true, true, true);
+		super(new BorderLayout());
 		this.editor = editor;
 		this.robotsDirectory = robotsDirectory;
 		this.repositoryManager = repositoryManager;
-		initialize();
+
+		add(editorPanel, BorderLayout.CENTER);
+
+		getEditorPane().getDocument().addDocumentListener(new DocumentListener() {
+			public void removeUpdate(DocumentEvent e) {
+				setModified(getEditorPane().isModified());
+			}
+
+			public void insertUpdate(DocumentEvent e) {
+				setModified(getEditorPane().isModified());
+			}
+
+			public void changedUpdate(DocumentEvent e) {} // Not a change of the text
+		});
 	}
 
 	public EditorPane getEditorPane() {
@@ -64,91 +78,44 @@ public class EditWindow extends JInternalFrame {
 		return robotName;
 	}
 
-	private void initialize() {
-		try {
-			addInternalFrameListener(new InternalFrameAdapter() {
-				@Override
-				public void internalFrameClosing(InternalFrameEvent e) {
-					if (!modified || fileSave(true)) {
-						editor.setLineStatus(-1);
-						dispose();
-					}
-					editor.removeFromWindowMenu(EditWindow.this);
-				}
-
-				@Override
-				public void internalFrameDeactivated(InternalFrameEvent e) {
-					editor.setLineStatus(-1);
-				}
-
-				@Override
-				public void internalFrameIconified(InternalFrameEvent e) {
-					editor.setLineStatus(-1);
-				}
-			});
-			setFrameIcon(new ImageIcon(EditWindow.class.getResource("/net/sf/robocode/ui/icons/robocode-icon.png")));
-			setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
-
-			setSize(750, 500);
-
-			editor.addToWindowMenu(this);
-
-			editorPanel = new EditorPanel();
-			setContentPane(editorPanel);
-
-			// Make sure the source editor window gets focus with a blinking cursor
-			SwingUtilities.invokeLater(new Runnable() {
-				@Override
-				public void run() {
-					editorPanel.getEditorPane().requestFocus();
-				}
-			});
-
-			getEditorPane().getDocument().addDocumentListener(new DocumentListener() {
-				public void removeUpdate(DocumentEvent e) {
-					setModified(getEditorPane().isModified());
-				}
-
-				public void insertUpdate(DocumentEvent e) {
-					setModified(getEditorPane().isModified());
-				}
-
-				public void changedUpdate(DocumentEvent e) {} // Not a change of the text
-			});
-		} catch (Throwable e) {
-			Logger.logError(e);
-		}
-	}
-
 	public void setFileName(String newFileName) {
 		fileName = newFileName;
-		updateTitle();
+		editor.updateTab(this);
 	}
 
 	public void setRobotName(String newRobotName) {
 		robotName = newRobotName;
-		updateTitle();
+		editor.updateTab(this);
 	}
 
-	private void updateTitle() {
-		StringBuffer titleBuf = new StringBuffer("Editing");
-		if (fileName != null) {
-			titleBuf.append(" - ").append(fileName);
-		} else if (robotName != null) {
-			titleBuf.append(" - ").append(robotName);
+	/**
+	 * Returns the title of the tab, which is the short name of the file.
+	 */
+	public String getTitle() {
+		String title = fileName != null ? new File(fileName).getName() : robotName != null ? robotName : "Untitled";
+
+		return modified ? title + " *" : title;
+	}
+
+	/**
+	 * Closes this tab, but not if the user cancels when asked to save the changes.
+	 */
+	public void close() {
+		if (fileSave(true)) {
+			editor.removeTab(this);
 		}
-		if (modified) {
-			titleBuf.append(" *");
-		}
-		setTitle(titleBuf.toString());
+	}
+
+	@Override
+	public void requestFocus() {
+		editorPanel.requestFocus();
 	}
 
 	private void setModified(boolean modified) {
 		boolean updated = (modified != this.modified);
 		if (updated) {
 			this.modified = modified;
-			updateTitle();
-			editor.setSaveFileMenuItemsEnabled(modified);
+			editor.updateTab(this);
 		}
 	}
 
