@@ -106,7 +106,7 @@ public class RobocodeEditor extends JFrame implements Runnable, IRobocodeEditor 
 		EditWindow window = getActiveWindow();
 
 		getRobocodeEditorMenuBar().getFileSaveMenuItem().setEnabled(
-				window != null && (window.modified || window.getFileName() == null));
+				window != null && window.modified);
 		getRobocodeEditorMenuBar().getFileSaveAsMenuItem().setEnabled(window != null);
 	}
 
@@ -184,7 +184,7 @@ public class RobocodeEditor extends JFrame implements Runnable, IRobocodeEditor 
 			index = template.indexOf("$", index);
 		}
 
-		editWindow.getEditorPane().load(template);
+		editWindow.loadNewFile(template);
 
 		addTab(editWindow);
 	}
@@ -400,7 +400,7 @@ public class RobocodeEditor extends JFrame implements Runnable, IRobocodeEditor 
 			index = template.indexOf("$", index);
 		}
 
-		editWindow.getEditorPane().load(template);
+		editWindow.loadNewFile(template);
 
 		addTab(editWindow);
 		if (repositoryManager != null) {

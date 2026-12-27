@@ -33,7 +33,7 @@ public class EditorPane extends RSyntaxTextArea {
 
 	private static final int TAB_SIZE = 4;
 
-	private String savedText = "";
+	private String savedText; // Is null when the text has never been saved
 	private boolean isLoading;
 
 	public EditorPane() {
@@ -89,11 +89,19 @@ public class EditorPane extends RSyntaxTextArea {
 	}
 
 	/**
+	 * Marks the current text as not being saved, no matter what it is, until {@link #markSaved()} is called.
+	 */
+	public void markUnsaved() {
+		savedText = null;
+	}
+
+	/**
 	 * Checks if the text differs from the saved text, i.e. undoing all changes since the text was saved makes it
-	 * unmodified again.
+	 * unmodified again. A text that has never been saved is always modified.
 	 */
 	public boolean isModified() {
-		return !isLoading && (getDocument().getLength() != savedText.length() || !savedText.equals(getText()));
+		return !isLoading && (savedText == null || getDocument().getLength() != savedText.length()
+				|| !savedText.equals(getText()));
 	}
 
 	/**

@@ -13,6 +13,8 @@ We have run more tests of Robocode, including tests that compare it with Robocod
 - "Exit" in the File menu of the Robot Editor did not ask to save the changed files.
 - "Save" in the Robot Editor could be disabled for a changed file after switching to it from another file.
 - A source file in the Robot Editor was not marked as changed after undoing changes that had been saved.
+- A new source file in the Robot Editor was not marked with `*` until it was changed, and could be closed without a question about saving it. It is now marked until it is saved.
+- When "Save As" in the Robot Editor could not write the file, the file was still handled as saved, so it could be closed and the changes lost. It now stays open and marked as changed.
 
 ### Changes
 

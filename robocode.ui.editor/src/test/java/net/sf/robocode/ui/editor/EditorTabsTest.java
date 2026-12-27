@@ -86,6 +86,37 @@ class EditorTabsTest {
 		assertEquals(3, editor.getActiveWindow().getEditorPane().getCaretLineNumber());
 	}
 
+	@Test
+	void newFileIsMarkedUntilItIsSavedAndAgainWhenChanged() throws Exception {
+		editor.createNewJavaFile();
+		EditWindow window = editor.getActiveWindow();
+		JMenuItem save = ((RobocodeEditorMenuBar) editor.getJMenuBar()).getFileSaveMenuItem();
+
+		assertEquals("Untitled *", window.getTitle());
+		assertTrue(save.isEnabled());
+
+		// Undoing a change does not make a new file saved
+		window.getEditorPane().insert("x", 0);
+		window.getEditorPane().undoLastAction();
+		assertEquals("Untitled *", window.getTitle());
+
+		window.getEditorPane().setText("// No class, so the file can have any name\n");
+		window.setFileName(directory.resolve("New.java").toString());
+		assertEquals("New.java *", window.getTitle());
+		assertTrue(window.fileSave(false));
+		assertEquals("New.java", window.getTitle());
+		assertFalse(save.isEnabled());
+
+		window.getEditorPane().insert("x", 0);
+		assertEquals("New.java *", window.getTitle());
+		assertTrue(save.isEnabled());
+		assertTrue(window.fileSave(false));
+		assertEquals("New.java", window.getTitle());
+
+		window.getEditorPane().undoLastAction();
+		assertEquals("New.java *", window.getTitle(), "The text differs from the saved file");
+	}
+
 	private File createFile(String name, String text) throws Exception {
 		return Files.write(directory.resolve(name), text.getBytes(StandardCharsets.UTF_8)).toFile();
 	}

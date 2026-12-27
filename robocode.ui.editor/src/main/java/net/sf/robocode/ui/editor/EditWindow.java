@@ -66,6 +66,19 @@ public class EditWindow extends JPanel {
 		});
 	}
 
+	/**
+	 * Loads the text of a new file, which is shown as modified until it is saved.
+	 */
+	public void loadNewFile(String text) {
+		getEditorPane().load(text);
+		markUnsaved();
+	}
+
+	private void markUnsaved() {
+		getEditorPane().markUnsaved();
+		setModified(true);
+	}
+
 	public EditorPane getEditorPane() {
 		return editorPanel.getEditorPane();
 	}
@@ -171,7 +184,7 @@ public class EditWindow extends JPanel {
 			if (s == null) {
 				s = "This file";
 			}
-			int ok = JOptionPane.showConfirmDialog(this, s + " has been modified.  Do you wish to save it?",
+			int ok = JOptionPane.showConfirmDialog(this, s + (fileName == null ? " has not been saved." : " has been modified.") + "  Do you wish to save it?",
 					"Modified file", JOptionPane.YES_NO_CANCEL_OPTION);
 
 			if (ok == JOptionPane.NO_OPTION) {
@@ -357,7 +370,8 @@ public class EditWindow extends JPanel {
 					}
 				}
 				setFileName(robotFileName);
-				fileSave(false);
+				markUnsaved(); // The new file does not have the text before it has been written
+				return fileSave(false);
 			} else {
 				return false;
 			}
