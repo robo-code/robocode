@@ -30,6 +30,11 @@ import static net.sf.robocode.io.Logger.logMessage;
  */
 public class RobocodeCompilerFactory {
 
+	private static final String ECJ_MAIN_CLASS = "org.eclipse.jdt.internal.compiler.batch.Main";
+
+	// Java 8 is the lowest source level that ECJ supports, and the oldest Java version that Robocode runs on
+	private static final String ECJ_SOURCE_OPTION = "-source 1.8";
+
 	private CompilerProperties compilerProperties;
 
 	public RobocodeCompiler createCompiler(RobocodeEditor editor) {
@@ -58,6 +63,8 @@ public class RobocodeCompilerFactory {
 				file = FileUtil.getCompilerConfigFile();
 				in = new FileInputStream(file);
 				compilerProperties.load(in);
+				compilerProperties.setCompilerOptions(
+						upgradeSourceLevel(compilerProperties.getCompilerBinary(), compilerProperties.getCompilerOptions()));
 				if (compilerProperties.getRobocodeVersion() == null) {
 					logMessage("Setting up new compiler.");
 					compilerProperties.setCompilerBinary("");
@@ -75,6 +82,17 @@ public class RobocodeCompilerFactory {
 			}
 		}
 		return compilerProperties;
+	}
+
+	/**
+	 * Raises a source level below Java 8 in the options for ECJ, as ECJ does not support it anymore.
+	 * Robocode saved "-source 1.5" in the compiler options up to version 1.13.0.
+	 */
+	static String upgradeSourceLevel(String compilerBinary, String compilerOptions) {
+		if (compilerBinary == null || compilerOptions == null || !compilerBinary.contains(ECJ_MAIN_CLASS)) {
+			return compilerOptions;
+		}
+		return compilerOptions.replaceAll("-source\\s+(1\\.)?[1-7](\\.0)?(?=\\s|$)", ECJ_SOURCE_OPTION);
 	}
 
 	private static String getClassPath() {
@@ -98,7 +116,7 @@ public class RobocodeCompilerFactory {
 		String compilerBinary = "javac";
 		String compilerOptions = "-verbose -encoding UTF-8";
 
-		boolean javacOK = testCompiler(compilerName, compilerBinary, console);
+		boolean javacOK = testCompiler(compilerName, compilerBinary, "", console);
 		boolean ecjOK = false;
 
 		if (javacOK) {
@@ -129,10 +147,10 @@ public class RobocodeCompilerFactory {
 		
 		if (!javacOK) {
 			compilerName = "Eclipse Compiler for Java (ECJ)";
-			compilerBinary = "java -cp compilers/* org.eclipse.jdt.internal.compiler.batch.Main";
-			compilerOptions = "-source 1.5 " + compilerOptions; // source 1.5 to prevent "source level 1.5 is required"
+			compilerBinary = "java -cp compilers/* " + ECJ_MAIN_CLASS;
+			compilerOptions = ECJ_SOURCE_OPTION + " " + compilerOptions;
 
-			ecjOK = testCompiler(compilerName, compilerBinary, console);
+			ecjOK = testCompiler(compilerName, compilerBinary, ECJ_SOURCE_OPTION, console);
 		}
 
 		boolean compilerOK = javacOK || ecjOK;
@@ -185,16 +203,17 @@ public class RobocodeCompilerFactory {
 	 *
 	 * @param friendlyName friendly name of the compiler to test.
 	 * @param filepath the file path of the compiler.
+	 * @param options the compiler options to test with.
 	 * @param console the console which outputs the result.
 	 * @return true if the compiler was found and did compile the test file; false otherwise.
 	 */
-	private static boolean testCompiler(String friendlyName, String filepath, ConsoleDialog console) {
+	private static boolean testCompiler(String friendlyName, String filepath, String options, ConsoleDialog console) {
 		console.append("Testing compile with " + friendlyName + "\n");
 
 		boolean result = false;
 
 		try {
-			String cmdAndArgs = filepath + " compilers/CompilerTest.java";
+			String cmdAndArgs = (filepath + " " + options).trim() + " compilers/CompilerTest.java";
 
 			// Must be split command and arguments individually
 			ProcessBuilder pb = new ProcessBuilder(cmdAndArgs.split(" "));
