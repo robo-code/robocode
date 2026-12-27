@@ -8,174 +8,145 @@
 package net.sf.robocode.ui.editor;
 
 
+import net.sf.robocode.ui.editor.theme.EditorThemePropertiesManager;
+import net.sf.robocode.ui.editor.theme.IEditorThemeChangeListener;
+import net.sf.robocode.ui.editor.theme.IEditorThemeProperties;
+import org.fife.ui.rsyntaxtextarea.Style;
+import org.fife.ui.rsyntaxtextarea.SyntaxScheme;
+import org.fife.ui.rsyntaxtextarea.TokenTypes;
+import org.fife.ui.rtextarea.Gutter;
+import org.fife.ui.rtextarea.RTextScrollPane;
+
+import javax.swing.JPanel;
+import javax.swing.JTextField;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Font;
-import java.awt.FontMetrics;
-
-import javax.swing.BorderFactory;
-import javax.swing.JPanel;
-import javax.swing.JScrollPane;
-import javax.swing.JTextField;
-import javax.swing.SwingUtilities;
-import javax.swing.border.Border;
-import javax.swing.event.CaretEvent;
-import javax.swing.event.CaretListener;
-import javax.swing.text.BadLocationException;
-import javax.swing.text.JTextComponent;
-import javax.swing.text.Utilities;
-
-import net.sf.robocode.ui.editor.theme.EditorThemeProperties;
-import net.sf.robocode.ui.editor.theme.EditorThemePropertiesManager;
-import net.sf.robocode.ui.editor.theme.EditorThemePropertyChangeAdapter;
 
 
 /**
- * Editor panel containing editor pane in a scroll pane, a line number area, and a statusTextField text field.
+ * Editor panel containing an editor pane with line numbers, and a status field. It shows the current editor theme.
  *
  * @author Flemming N. Larsen (original)
  */
 @SuppressWarnings("serial")
 public class EditorPanel extends JPanel {
 
-	private final JTextField statusTextField;
-	private final JScrollPane scrollPane;
-	private final EditorPane editorPane;
-	private final LineNumberArea lineNumberArea;
+	private final EditorPane editorPane = new EditorPane();
+	private final RTextScrollPane scrollPane = new RTextScrollPane(editorPane);
+	private final JTextField statusTextField = new JTextField();
+
+	private final IEditorThemeChangeListener themeListener = this::applyTheme;
 
 	public EditorPanel() {
-		super();
+		super(new BorderLayout());
 
-		setLayout(new BorderLayout());
-
-		statusTextField = new JTextField();
 		statusTextField.setEditable(false);
-
-		scrollPane = new JScrollPane();
-
-		editorPane = new EditorPane(scrollPane.getViewport());
-		editorPane.addCaretListener(new CaretListener() {
-			public void caretUpdate(CaretEvent e) {
-				updateStatus(getRow(e.getDot(), editorPane), getColumn(e.getDot(), editorPane));
-			}
-		});
-
-		scrollPane.setViewportView(editorPane);
-
-		EditorThemeProperties themeProps = EditorThemePropertiesManager.getCurrentEditorThemeProperties();
-		setBackgroundColor(themeProps.getBackgroundColor());
-		setSelectionColor(themeProps.getSelectionColor());
-		setSelectedTextColor(themeProps.getSelectedTextColor());
-
-		lineNumberArea = new LineNumberArea(editorPane);
-		scrollPane.setRowHeaderView(lineNumberArea);
 
 		add(scrollPane, BorderLayout.CENTER);
 		add(statusTextField, BorderLayout.SOUTH);
 
-		updateStatus(1, 1);
+		editorPane.addCaretListener(e -> updateStatus());
 
-		EditorThemePropertiesManager.addListener(new EditorThemePropertyChangeAdapter() {
-			@Override
-			public void onBackgroundColorChanged(Color newColor) {
-				setBackgroundColor(newColor);
-			}
+		updateStatus();
+		applyTheme();
+	}
 
-			@Override
-			public void onSelectionColorChanged(Color newColor) {
-				setSelectionColor(newColor);
-			}
+	// The theme is only listened to while this panel is in a window, so a closed window can be garbage collected
 
-			@Override
-			public void onSelectedTextColorChanged(Color newColor) {
-				setSelectedTextColor(newColor);
-			}
-		});
+	@Override
+	public void addNotify() {
+		super.addNotify();
+		EditorThemePropertiesManager.addListener(themeListener);
+		applyTheme(); // The theme might have been changed in the meantime
+	}
+
+	@Override
+	public void removeNotify() {
+		EditorThemePropertiesManager.removeListener(themeListener);
+		super.removeNotify();
 	}
 
 	@Override
 	public void requestFocus() {
-		super.requestFocus();
-		if (editorPane != null) {
-			editorPane.requestFocus();
-			editorPane.requestFocusInWindow();
-		}
-	}
-
-	@Override
-	public void setFont(Font font) {
-		super.setFont(font);
-		if (editorPane != null) {
-			editorPane.setFont(font);
-
-			Border border = BorderFactory.createEmptyBorder(3, 3, 3, 3);
-			editorPane.setBorder(border);
-		}
-		if (lineNumberArea != null) {
-			lineNumberArea.setFont(font);
-
-			FontMetrics fm = getFontMetrics(font);
-			int delta = fm.getHeight() - fm.getDescent() - fm.getAscent();
-			Border border = BorderFactory.createEmptyBorder(delta + 3, 3, 3, 3);
-			lineNumberArea.setBorder(border);
-		}
+		editorPane.requestFocusInWindow();
 	}
 
 	public EditorPane getEditorPane() {
 		return editorPane;
 	}
-	
-	private void updateStatus(int linenumber, int columnnumber) {
-		statusTextField.setText("Line: " + linenumber + " Column: " + columnnumber);
+
+	private void updateStatus() {
+		int line = editorPane.getCaretLineNumber() + 1;
+		int column = editorPane.getCaretOffsetFromLineStart() + 1;
+
+		statusTextField.setText("Line: " + line + " Column: " + column);
 	}
 
-	private static int getRow(int pos, JTextComponent editor) {
-		int rn = (pos == 0) ? 1 : 0;
+	private void applyTheme() {
+		IEditorThemeProperties theme = EditorThemePropertiesManager.getCurrentEditorThemeProperties();
+		Font font = EditorThemePropertiesManager.getEditorFont();
+		Color textColor = theme.getNormalTextColor();
 
-		try {
-			int offs = pos;
+		editorPane.setFont(font);
+		editorPane.setSyntaxScheme(createSyntaxScheme(theme, font));
+		editorPane.setForeground(textColor);
+		editorPane.setBackground(theme.getBackgroundColor());
+		editorPane.setCaretColor(textColor);
+		editorPane.setCurrentLineHighlightColor(theme.getHighlightedLineColor());
+		editorPane.setSelectionColor(theme.getSelectionColor());
+		editorPane.setSelectedTextColor(theme.getSelectedTextColor());
+		editorPane.setUseSelectedTextColor(true);
+		editorPane.setMatchedBracketBGColor(null); // Only a border, so the bracket is readable with all themes
+		editorPane.setMatchedBracketBorderColor(textColor);
 
-			while (offs > 0) {
-				offs = Utilities.getRowStart(editor, offs) - 1;
-				rn++;
-			}
-		} catch (BadLocationException e) {
-			e.printStackTrace();
+		scrollPane.getViewport().setBackground(theme.getBackgroundColor());
+
+		Gutter gutter = scrollPane.getGutter();
+		Color gutterBackground = theme.getLineNumberBackgroundColor();
+		Color gutterForeground = theme.getLineNumberTextColor();
+
+		gutter.setBackground(gutterBackground);
+		gutter.setBorderColor(gutterBackground);
+		gutter.setLineNumberFont(font);
+		gutter.setLineNumberColor(gutterForeground);
+		gutter.setCurrentLineNumberColor(gutterForeground);
+		gutter.setFoldBackground(gutterBackground);
+		gutter.setArmedFoldBackground(gutterBackground);
+		gutter.setFoldIndicatorForeground(gutterForeground);
+		gutter.setFoldIndicatorArmedForeground(gutterForeground);
+	}
+
+	private static SyntaxScheme createSyntaxScheme(IEditorThemeProperties theme, Font font) {
+		SyntaxScheme scheme = new SyntaxScheme(false);
+
+		Style normal = createStyle(theme.getNormalTextColor(), theme.getNormalTextStyle(), font);
+		for (int type = 0; type < scheme.getStyleCount(); type++) {
+			scheme.setStyle(type, normal);
 		}
-		return rn;
+
+		setStyle(scheme, createStyle(theme.getKeywordTextColor(), theme.getKeywordTextStyle(), font),
+				TokenTypes.RESERVED_WORD, TokenTypes.RESERVED_WORD_2, TokenTypes.DATA_TYPE);
+		setStyle(scheme, createStyle(theme.getLiteralTextColor(), theme.getLiteralTextStyle(), font),
+				TokenTypes.LITERAL_BOOLEAN);
+		setStyle(scheme, createStyle(theme.getQuotedTextColor(), theme.getQuotedTextStyle(), font),
+				TokenTypes.LITERAL_STRING_DOUBLE_QUOTE, TokenTypes.LITERAL_CHAR,
+				TokenTypes.ERROR_STRING_DOUBLE, TokenTypes.ERROR_CHAR);
+		setStyle(scheme, createStyle(theme.getAnnotationTextColor(), theme.getAnnotationTextStyle(), font),
+				TokenTypes.ANNOTATION);
+		setStyle(scheme, createStyle(theme.getCommentTextColor(), theme.getCommentTextStyle(), font),
+				TokenTypes.COMMENT_EOL, TokenTypes.COMMENT_MULTILINE, TokenTypes.COMMENT_DOCUMENTATION,
+				TokenTypes.COMMENT_KEYWORD, TokenTypes.COMMENT_MARKUP);
+		return scheme;
 	}
 
-	private static int getColumn(int pos, JTextComponent editor) {
-		try {
-			return pos - Utilities.getRowStart(editor, pos) + 1;
-		} catch (BadLocationException e) {
-			e.printStackTrace();
+	private static Style createStyle(Color color, FontStyle fontStyle, Font font) {
+		return new Style(color, null, font.deriveFont(fontStyle.getFontStyleFlags()));
+	}
+
+	private static void setStyle(SyntaxScheme scheme, Style style, int... tokenTypes) {
+		for (int type : tokenTypes) {
+			scheme.setStyle(type, style);
 		}
-		return -1;
-	}
-
-	private void setBackgroundColor(final Color backgroundColor) {
-		SwingUtilities.invokeLater(new Runnable() {
-			public void run() {
-				scrollPane.getViewport().setBackground(backgroundColor);
-				editorPane.setBackground(backgroundColor);
-			}
-		});		
-	}
-
-	private void setSelectionColor(final Color selectionColor) {
-		SwingUtilities.invokeLater(new Runnable() {
-			public void run() {
-				editorPane.setSelectionColor(selectionColor);
-			}
-		});		
-	}
-
-	private void setSelectedTextColor(final Color selectedTextColor) {
-		SwingUtilities.invokeLater(new Runnable() {
-			public void run() {
-				editorPane.setSelectedTextColor(selectedTextColor);
-			}
-		});
 	}
 }

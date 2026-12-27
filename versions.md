@@ -1,3 +1,19 @@
+## Version 1.14.0 (not released yet)
+
+The text component of the Robot Editor has been replaced with [RSyntaxTextArea](https://github.com/bobbylight/RSyntaxTextArea). The editor themes, font sizes, keyboard shortcuts and robot templates work as before.
+
+### Bugfix
+
+- The Robot Editor was very slow with large source files, and with very large files the syntax highlighting stopped working. A file with 20,000 lines now opens right away.
+- "Replace All" in the Robot Editor failed or inserted the wrong text when the replacement text contained `$` or `\`. These characters are now only special when using regular expressions.
+- A source file in the Robot Editor was not marked as changed after undoing changes that had been saved.
+
+### Changes
+
+- Code blocks and comments can be folded in the Robot Editor. Move the mouse to the right of the line numbers to see the fold icons.
+- The Robot Editor shows the bracket that matches the one at the cursor.
+- "Replace All" in the Robot Editor can be undone.
+
 ## Version 1.13.1 (27-Dec-2026)
 
 We have run more tests of Robocode, including tests that compare it with Robocode Tank Royale through the [Robocode API Bridge](https://github.com/robocode-dev/robocode-api-bridge), which runs classic robots on Tank Royale. These tests revealed bugs in classic Robocode.

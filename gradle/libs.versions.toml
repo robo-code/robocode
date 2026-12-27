@@ -8,6 +8,8 @@ eclipse-jdt = "3.48.0"
 kotlin = "2.5.0"
 bcel = "6.14.1"
 test-retry = "1.6.2"
+# 3.6.x is the last version line that runs on Java 8. 4.x needs Java 11
+rsyntaxtextarea = "3.6.3"
 
 [libraries]
 
@@ -16,6 +18,7 @@ codesize = { module = "net.sf.robocode:codesize", version.ref = "codesize" }
 eclipse-jdt = { module = "org.eclipse.jdt:org.eclipse.jdt.core", version.ref = "eclipse-jdt" }
 kotlin-stdlib = { module = "org.jetbrains.kotlin:kotlin-stdlib", version.ref = "kotlin" }
 bcel = { module = "org.apache.bcel:bcel", version.ref = "bcel" }
+rsyntaxtextarea = { module = "com.fifesoft:rsyntaxtextarea", version.ref = "rsyntaxtextarea" }
 test-retry = { module = "org.gradle.test-retry:org.gradle.test-retry.gradle.plugin", version.ref = "test-retry" }
 
 [bundles]

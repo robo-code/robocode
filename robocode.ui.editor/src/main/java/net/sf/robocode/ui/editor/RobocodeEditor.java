@@ -54,7 +54,6 @@ public class RobocodeEditor extends JFrame implements Runnable, IRobocodeEditor 
 	private final IWindowManagerExt windowManager;
 
 	private FindReplaceDialog findReplaceDialog;
-	private ReplaceAction replaceAction;
 
 	final EventHandler eventHandler = new EventHandler();
 
@@ -68,21 +67,6 @@ public class RobocodeEditor extends JFrame implements Runnable, IRobocodeEditor 
 		}
 
 		public void componentResized(ComponentEvent e) {}
-	}
-
-
-	/**
-	 * Action that launches the Replace dialog.
-	 * <p>
-	 * The reason this is needed (and the menubar isn't sufficient) is that
-	 * ctrl+H is bound in JTextComponents at a lower level to backspace and in
-	 * order to override this, I need to rebind it to an Action when the
-	 * JEditorPane is created.
-	 */
-	class ReplaceAction extends AbstractAction {
-		public void actionPerformed(ActionEvent e) {
-			replaceDialog();
-		}
 	}
 
 	public RobocodeEditor(IRepositoryManager repositoryManager, IWindowManager windowManager) {
@@ -202,10 +186,7 @@ public class RobocodeEditor extends JFrame implements Runnable, IRobocodeEditor 
 			index = template.indexOf("$", index);
 		}
 
-		EditorPane editorPane = editWindow.getEditorPane();
-
-		editorPane.setText(template);
-		editorPane.setCaretPosition(0);
+		editWindow.getEditorPane().load(template);
 
 		addPlaceShowFocus(editWindow);
 	}
@@ -421,9 +402,7 @@ public class RobocodeEditor extends JFrame implements Runnable, IRobocodeEditor 
 			index = template.indexOf("$", index);
 		}
 
-		EditorPane editorPane = editWindow.getEditorPane();
-		editorPane.setText(template);
-		editorPane.setCaretPosition(0);
+		editWindow.getEditorPane().load(template);
 
 		addPlaceShowFocus(editWindow);
 		if (repositoryManager != null) {
@@ -507,13 +486,6 @@ public class RobocodeEditor extends JFrame implements Runnable, IRobocodeEditor 
 			findReplaceDialog = new FindReplaceDialog(this);
 		}
 		return findReplaceDialog;
-	}
-
-	public Action getReplaceAction() {
-		if (replaceAction == null) {
-			replaceAction = new ReplaceAction();
-		}
-		return replaceAction;
 	}
 
 	public void addToWindowMenu(EditWindow window) {
@@ -602,9 +574,7 @@ public class RobocodeEditor extends JFrame implements Runnable, IRobocodeEditor 
 
 				EditWindow editWindow = new EditWindow(repositoryManager, this, robotsDirectory);
 
-				EditorPane editorPane = editWindow.getEditorPane();
-
-				editorPane.read(bufferedReader, new File(robotFilename));
+				editWindow.getEditorPane().load(bufferedReader);
 
 				editWindow.setFileName(robotFilename);
 

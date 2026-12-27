@@ -227,14 +227,14 @@ public class RobocodeEditorMenuBar extends JMenuBar {
 	private void editUndoActionPerformed() {
 		EditWindow editWindow = editor.getActiveWindow();
 		if (editWindow != null) {
-			editWindow.getEditorPane().undo();
+			editWindow.getEditorPane().undoLastAction();
 		}
 	}
 
 	private void editRedoActionPerformed() {
 		EditWindow editWindow = editor.getActiveWindow();
 		if (editWindow != null) {
-			editWindow.getEditorPane().redo();
+			editWindow.getEditorPane().redoLastAction();
 		}
 	}
 

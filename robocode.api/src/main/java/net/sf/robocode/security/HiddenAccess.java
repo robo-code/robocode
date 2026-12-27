@@ -173,6 +173,9 @@ public class HiddenAccess {
 				if (name.contains("bcel")) { // BCEL used by Codesize
 					urls.add(url);
 				}
+				if (name.contains("rsyntaxtextarea")) { // Text component used by the Robot Editor
+					urls.add(url);
+				}
 				if (name.contains("kotlin-stdlib")) { // Kotlin standard library
 					urls.add(url);
 				}

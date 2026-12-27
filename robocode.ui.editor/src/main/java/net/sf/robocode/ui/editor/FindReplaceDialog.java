@@ -328,19 +328,15 @@ public class FindReplaceDialog extends JDialog implements ActionListener {
 			return;
 		}
 		Pattern p = getCurrentPattern();
-		JEditorPane editorPane = currentWindow.getEditorPane();
+		EditorPane editorPane = currentWindow.getEditorPane();
 
-		// for some reason, getText() trims off \r but the indexes in
-		// the editor pane don't.
-		String text = editorPane.getText().replaceAll("\\r", "");
-		Matcher m = p.matcher(text);
+		Matcher m = p.matcher(editorPane.getText());
 		int index = editorPane.getSelectionEnd();
 
 		if (!(m.find(index) || m.find())) {
 			return;
 		}
-		editorPane.setSelectionStart(m.start());
-		editorPane.setSelectionEnd(m.end());
+		editorPane.selectAndShow(m.start(), m.end());
 	}
 
 	public void doReplacement() {
@@ -350,7 +346,7 @@ public class FindReplaceDialog extends JDialog implements ActionListener {
 			// launch error dialog?
 			return;
 		}
-		JEditorPane editorPane = currentWindow.getEditorPane();
+		EditorPane editorPane = currentWindow.getEditorPane();
 		String text = editorPane.getSelectedText();
 
 		if (text == null) {
@@ -376,11 +372,20 @@ public class FindReplaceDialog extends JDialog implements ActionListener {
 			// launch error dialog?
 			return;
 		}
-		JEditorPane editorPane = currentWindow.getEditorPane();
+		EditorPane editorPane = currentWindow.getEditorPane();
 		String text = editorPane.getText();
 
 		String replacement = getReplaceTextField().getText();
 
-		editorPane.setText(getCurrentPattern().matcher(text).replaceAll(replacement));
+		if (!getRegexButton().isSelected()) {
+			replacement = Matcher.quoteReplacement(replacement); // '$' and '\\' are only special with regex
+		}
+		String newText = getCurrentPattern().matcher(text).replaceAll(replacement);
+
+		if (!newText.equals(text)) {
+			// Unlike setText(), this can be undone
+			editorPane.replaceRange(newText, 0, text.length());
+			editorPane.setCaretPosition(0);
+		}
 	}
 }

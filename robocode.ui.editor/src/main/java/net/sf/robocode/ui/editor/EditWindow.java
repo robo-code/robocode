@@ -11,8 +11,6 @@ package net.sf.robocode.ui.editor;
 import net.sf.robocode.io.FileUtil;
 import net.sf.robocode.io.Logger;
 import net.sf.robocode.repository.IRepositoryManager;
-import net.sf.robocode.ui.editor.theme.EditorThemePropertiesManager;
-import net.sf.robocode.ui.editor.theme.EditorThemePropertyChangeAdapter;
 
 import javax.swing.*;
 import javax.swing.event.DocumentEvent;
@@ -21,7 +19,6 @@ import javax.swing.event.InternalFrameAdapter;
 import javax.swing.event.InternalFrameEvent;
 import javax.swing.filechooser.FileFilter;
 
-import java.awt.Font;
 import java.io.BufferedWriter;
 import java.io.File;
 import java.io.FileOutputStream;
@@ -46,7 +43,6 @@ public class EditWindow extends JInternalFrame {
 	private final IRepositoryManager repositoryManager;
 	private final File robotsDirectory;
 	private EditorPanel editorPanel;
-	private EditorPane editorPane;
 
 	public EditWindow(IRepositoryManager repositoryManager, RobocodeEditor editor, File robotsDirectory) {
 		super("Edit Window", true, true, true, true);
@@ -57,14 +53,7 @@ public class EditWindow extends JInternalFrame {
 	}
 
 	public EditorPane getEditorPane() {
-		if (editorPane == null) {
-			editorPane = editorPanel.getEditorPane();
-			InputMap im = editorPane.getInputMap();
-
-			// FIXME: Replace hack with better solution than using 'ctrl H'
-			im.put(KeyStroke.getKeyStroke("ctrl H"), editor.getReplaceAction());
-		}	
-		return editorPane;
+		return editorPanel.getEditorPane();
 	}
 
 	public String getFileName() {
@@ -107,8 +96,6 @@ public class EditWindow extends JInternalFrame {
 			editorPanel = new EditorPanel();
 			setContentPane(editorPanel);
 
-			editorPanel.setFont(EditorThemePropertiesManager.getEditorFont());
-
 			// Make sure the source editor window gets focus with a blinking cursor
 			SwingUtilities.invokeLater(new Runnable() {
 				@Override
@@ -117,32 +104,16 @@ public class EditWindow extends JInternalFrame {
 				}
 			});
 
-			EditorThemePropertiesManager.addListener(new EditorThemePropertyChangeAdapter() {
-				@Override
-				public void onFontChanged(Font newFont) {
-					editorPanel.setFont(newFont);
-				}
-			});
-
-			final JavaDocument document = (JavaDocument) editorPanel.getEditorPane().getDocument();
-
-			document.addDocumentListener(new DocumentListener() {
+			getEditorPane().getDocument().addDocumentListener(new DocumentListener() {
 				public void removeUpdate(DocumentEvent e) {
-					updateModificationState();
+					setModified(getEditorPane().isModified());
 				}
 
 				public void insertUpdate(DocumentEvent e) {
-					updateModificationState();
+					setModified(getEditorPane().isModified());
 				}
 
-				public void changedUpdate(DocumentEvent e) {
-					updateModificationState();
-				}
-
-				// Bug-361 Problem in the text editor related with the .java file modification
-				private void updateModificationState() {
-					setModified(editorPanel.getEditorPane().isModified());
-				}
+				public void changedUpdate(DocumentEvent e) {} // Not a change of the text
 			});
 		} catch (Throwable e) {
 			Logger.logError(e);
@@ -285,6 +256,7 @@ public class EditWindow extends JInternalFrame {
 			bufferedWriter = new BufferedWriter(outputStreamWriter);
 
 			getEditorPane().write(bufferedWriter);
+			getEditorPane().markSaved();
 			setModified(false);
 		} catch (IOException e) {
 			error("Cannot write file: " + e);

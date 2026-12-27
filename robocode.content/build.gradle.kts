@@ -15,6 +15,9 @@ dependencies {
     runtimeOnly(libs.bcel)
 
     runtimeOnly(libs.picocontainer)
+
+    // RSyntaxTextArea is required for the Robot Editor
+    runtimeOnly(libs.rsyntaxtextarea)
 }
 
 tasks {
