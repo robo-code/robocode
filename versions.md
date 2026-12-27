@@ -1,4 +1,4 @@
-## Unreleased
+## Version 1.13.1 (27-Dec-2026)
 
 We have run more tests of Robocode, including tests that compare it with Robocode Tank Royale through the [Robocode API Bridge](https://github.com/robocode-dev/robocode-api-bridge), which runs classic robots on Tank Royale. These tests revealed bugs in classic Robocode.
 
@@ -6,6 +6,10 @@ We have run more tests of Robocode, including tests that compare it with Robocod
 
 - A robot could intermittently miss team messages, battle events, or bullet updates when its thread read its inbox while the battle thread was adding to it. Adding and reading now use the same lock for each inbox.
 - A robot with less than 0.1 energy could fire a bullet with the energy it had left, although the smallest bullet costs 0.1 energy. It can no longer fire, so `setFireBullet()` and `fireBullet()` return `null`, and it keeps its energy. A robot with at least 0.1 energy fires as before, also when it asks for more power than it has energy left. The tests with the Robocode API Bridge revealed this bug.
+
+### Changes
+
+- The built-in Eclipse Compiler for Java (ECJ) in the Robot Editor is updated to version 3.48.0 and now compiles robots as Java 8 source code instead of Java 5, so robots can use e.g. lambdas. A saved `-source 1.5` in the compiler options is now handled as `-source 1.8`, as ECJ no longer supports Java 5.
 
 ## Version 1.13.0 (02-Dec-2026)
 
