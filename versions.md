@@ -885,12 +885,8 @@ Robocode cannot run with Java 24, which implemented [JEP 486: Permanently Disabl
 * Added "Enable auto recording" option to the Common Options, which automatically generates a zipped XML record for every battle.
     * Works only when "Enable replay recording" is enabled (is automatically set when enabling auto recording).
 * [Req-124]: Ability to save the properties file for robots in dev. path.
-*
-
-[Req-129]: `Rules.getBulletSpeed`.
-
+* [Req-129]\: `Rules.getBulletSpeed`.
     * It is about keeping the bullet power within 0.1 - 3.0, even when input is lesser or greater than this valid range.
-
 * [Req-128]: In battle name hiding.
     * A general solution has been provided. A new game rule, "hide enemy names", can be enabled or disabled.
 
@@ -1063,14 +1059,10 @@ Thanks goes to Alex Schultz for keep finding bugs, but also helping out solving 
 
 * .NET Robocode plug-in.
     * It is now possible to code robots in .NET and let them engage in Robocode battles. :-)
-*
-
-[Req-101]: `onRoundEnded()`.
-
+* [Req-101]\: `onRoundEnded()`.
     * It is now possible for robots to get notified when a round has ended.
     * The `onRoundEnded()` event handler receives a new `RoundEndedEvent` that contains information about the number of turns in the round and total turns in the whole battle when the event occurred.
     * The `robocode.control.RoundEndedEvent` in the Control API has been extended with a new method named `getTotalTurns()` similar to the new `robocode.RoundEndedEvent` for the Robot API.
-
 * [Req-114]: RateControlRobot vs. TeamRobot.
     * The `RateControlRobot` is now a `TeamRobot` meaning that it can participate in team battles.
 * [Req-113]: Skipped turn events.
@@ -1158,12 +1150,8 @@ Thanks goes to Alex Schultz for keep finding bugs, but also helping out solving 
 ### Bug Fixes
 
 * [Bug-232]: `Graphics2D.getTransform()` throws NPE.
-*
-
-[Bug-233]: "Teleport"
-
+* [Bug-233]\: "Teleport"
     * occurred when robot's distance remaining was very large.
-
 * [Bug-234]: Source is not included.
     * `robot.java.source.included` was not set in the robot.properties file.
 
@@ -2011,13 +1999,9 @@ Currently, there is one known issue, which will be fixed with the next Beta or i
     * Unfair play: Two robots with the same code (but different names) would get different scores instead of a 50-50 split.
     * Robots listed before other robots in a battle would gain a minor benefit compared to the other robots. This was in particular the case if they killed each other at the same time. Then the robot listed first would get a "half turn" advantage over the other robot.
     * Now, the ordering does not matter anymore, as when ever the robots are checked one at a time in sequence, then they will be checked in random order.
-*
-
-[Bug-103]: ConcurrentModificationException.
-
+* [Bug-103]\: ConcurrentModificationException.
     * `ConcurrentModificationException` could still occur when called one of the `getXXEvent` methods with an `AdvancedRobot`.
     * Now all `getXXEvent` methods like e.g. `getAllEvents()` are all synchronized directly with the internal event queue of the robot before reading out the events.
-
 * [Bug-105]: `testingCondition` flag not reset.
     * Test Condition flag of a robot was not reset between rounds.
     * If the robot thread was disabled while testing a condition for a custom event all following rounds will trigger an exception:
@@ -2090,10 +2074,7 @@ Currently, there is one known issue, which will be fixed with the next Beta or i
 
 ### Bug Fix
 
-*
-
-[Bug-91]: `ConcurrentModificationException`.
-
+* [Bug-91]\: `ConcurrentModificationException`.
     * A couple of `ConcurrentModificationException` bugs were introduced with version 1.4, which are now fixed.
     * Thank goes to Helge Rhodin ("Krabb") for help with solving the bug!
 
@@ -2298,10 +2279,7 @@ Currently, there is one known issue, which will be fixed with the next Beta or i
 
 #### Codesize
 
-*
-
-[Req-38]: Codesize.
-
+* [Req-38]\: Codesize.
     * The codesize tool by Christian D. Schnell has been added to support the built-in [RoboRumble] plus a new feature for getting the codesize and robot codesize class (MiniBot, MegaBot etc.) when a robot is being packaged.
     * This tool has now been taken over by Flemming N. Larsen (agreed with Christian) and updated to version 1.1, which can handle files > 2KB, and also analyse .jar files inside .jar files.
 
@@ -2518,10 +2496,7 @@ Currently, there is one known issue, which will be fixed with the next Beta or i
 
 ### Bug Fix
 
-*
-
-[Bug-57]: `ConcurrentModificationException`.
-
+* [Bug-57]\: `ConcurrentModificationException`.
     * Removed a `ConcurrentModificationException` that occurred when processing robot events.
 
 ### Changes
@@ -3498,23 +3473,23 @@ Currently, there is one known issue, which will be fixed with the next Beta or i
 
 [Markdown]: http://daringfireball.net/projects/markdown/syntax (Markdown syntax)
 
-[IRobotSnapshot.getContestantIndex()]: https://robocode.sourceforge.io/docs/robocode/robocode/control/snapshot/IRobotSnapshot.html#getContestantIndex()  ( robocode.control.snapshot.IRobotSnapshot.getContestantIndex())
-[IRobotSnapshot.getRobotIndex()]: https://robocode.sourceforge.io/docs/robocode/robocode/control/snapshot/IRobotSnapshot.html#getRobotIndex() ( robocode.control.snapshot.IRobotSnapshot.getRobotIndex())
-[IRobotSnapshot.getTeamIndex()]: https://robocode.sourceforge.io/docs/robocode/robocode/control/snapshot/IRobotSnapshot.html#getTeamIndex()  ( robocode.control.snapshot.IRobotSnapshot.getTeamIndex())
+[IRobotSnapshot.getContestantIndex()]: https://robocode.sourceforge.io/docs/robocode/robocode/control/snapshot/IRobotSnapshot.html#getContestantIndex()  ( robocode.control.snapshot.IRobotSnapshot.getContestantIndex\(\))
+[IRobotSnapshot.getRobotIndex()]: https://robocode.sourceforge.io/docs/robocode/robocode/control/snapshot/IRobotSnapshot.html#getRobotIndex() ( robocode.control.snapshot.IRobotSnapshot.getRobotIndex\(\))
+[IRobotSnapshot.getTeamIndex()]: https://robocode.sourceforge.io/docs/robocode/robocode/control/snapshot/IRobotSnapshot.html#getTeamIndex()  ( robocode.control.snapshot.IRobotSnapshot.getTeamIndex\(\))
 
 [Patch-1]: https://sourceforge.net/p/robocode/patches/1/ (#1 Improved priority battle handling)
 
-[Bug-1]:   https://sourceforge.net/p/robocode/bugs/1/    (Multiple or hyperthreading CPUs (most P4s) hangs Robocode)
+[Bug-1]:   https://sourceforge.net/p/robocode/bugs/1/    (Multiple or hyperthreading CPUs \(most P4s\) hangs Robocode)
 [Bug-2]:   https://sourceforge.net/p/robocode/bugs/2/    (Remove firing assistance for AdvancedRobo)
-[Bug-3]:   https://sourceforge.net/p/robocode/bugs/3/    (Teleportation of robot can happen (rare))
+[Bug-3]:   https://sourceforge.net/p/robocode/bugs/3/    (Teleportation of robot can happen \(rare\))
 [Bug-4]:   https://sourceforge.net/p/robocode/bugs/4/    (#4 API Doc incorrect)
 [Bug-5]:   https://sourceforge.net/p/robocode/bugs/5/    (Robot compile error under jdk1.5)
 [Bug-6]:   https://sourceforge.net/p/robocode/bugs/6/    (Text-Output Errors)
 [Bug-7]:   https://sourceforge.net/p/robocode/bugs/7/    (Window won't repaint itself, window flickers in battle mode)
 [Bug-8]:   https://sourceforge.net/p/robocode/bugs/8/    (Opening of the Robocode API help)
 [Bug-9]:   https://sourceforge.net/p/robocode/bugs/9/    (Screen flickers using Sun JDK1.5.0 in Linux)
-[Bug-10]:  https://sourceforge.net/p/robocode/bugs/10/   (Eclipse compile problem (Java 1.5) in RobocodeClassLoader)
-[Bug-11]:  https://sourceforge.net/p/robocode/bugs/11/   (A bug at updateMovement() in RobotPeer.jav)
+[Bug-10]:  https://sourceforge.net/p/robocode/bugs/10/   (Eclipse compile problem \(Java 1.5\) in RobocodeClassLoader)
+[Bug-11]:  https://sourceforge.net/p/robocode/bugs/11/   (A bug at updateMovement\(\) in RobotPeer.jav)
 [Bug-12]:  https://sourceforge.net/p/robocode/bugs/12/   (Autoextract hangs on Mac 10.3.9)
 [Bug-13]:  https://sourceforge.net/p/robocode/bugs/13/   (Compiling may fail - Mac 10.3.9)
 [Bug-14]:  https://sourceforge.net/p/robocode/bugs/14/   (Radar color is wrong)
@@ -3525,7 +3500,7 @@ Currently, there is one known issue, which will be fixed with the next Beta or i
 [Bug-19]:  https://sourceforge.net/p/robocode/bugs/19/   (Confused updater)
 [Bug-21]:  https://sourceforge.net/p/robocode/bugs/21/   (Replace function generates extra tab)
 [Bug-22]:  https://sourceforge.net/p/robocode/bugs/22/   (Bad buildJikes.sh in 1.1.)
-[Bug-24]:  https://sourceforge.net/p/robocode/bugs/24/   (Robots hangs when running looong battles (and pausing))
+[Bug-24]:  https://sourceforge.net/p/robocode/bugs/24/   (Robots hangs when running looong battles \(and pausing\))
 [Bug-25]:  https://sourceforge.net/p/robocode/bugs/25/   (Wrong score for 1st place results in some battles)
 [Bug-26]:  https://sourceforge.net/p/robocode/bugs/26/   (Battlefield graphics is not always updated)
 [Bug-28]:  https://sourceforge.net/p/robocode/bugs/28/   (Enabling sound makes Robocode crash)
@@ -3533,7 +3508,7 @@ Currently, there is one known issue, which will be fixed with the next Beta or i
 [Bug-30]:  https://sourceforge.net/p/robocode/bugs/30/   (ad.Quest robot causes ConcurrentModificationException)
 [Bug-31]:  https://sourceforge.net/p/robocode/bugs/31/   (Ranking Panel does not save its size and position)
 [Bug-33]:  https://sourceforge.net/p/robocode/bugs/33/   (Sound is cut off after a round or two)
-[Bug-34]:  https://sourceforge.net/p/robocode/bugs/34/   (Getting null on getName())
+[Bug-34]:  https://sourceforge.net/p/robocode/bugs/34/   (Getting null on getName\(\))
 [Bug-35]:  https://sourceforge.net/p/robocode/bugs/35/   (robocode.sh contains invalid ^M character)
 [Bug-36]:  https://sourceforge.net/p/robocode/bugs/36/   (License text in installer has wierd image at the buttom)
 [Bug-37]:  https://sourceforge.net/p/robocode/bugs/37/   (Bad bullet collision detection)
@@ -3544,7 +3519,7 @@ Currently, there is one known issue, which will be fixed with the next Beta or i
 [Bug-43]:  https://sourceforge.net/p/robocode/bugs/43/   (Layout is bad for Gnome/Linux)
 [Bug-46]:  https://sourceforge.net/p/robocode/bugs/46/   (Gun Method returns too soon)
 [Bug-47]:  https://sourceforge.net/p/robocode/bugs/47/   (Teleportation in version 1.2)
-[Bug-48]:  https://sourceforge.net/p/robocode/bugs/48/   (isMyFault() returns false despite moving toward the robot)
+[Bug-48]:  https://sourceforge.net/p/robocode/bugs/48/   (isMyFault\(\) returns false despite moving toward the robot)
 [Bug-49]:  https://sourceforge.net/p/robocode/bugs/49/   (Robot gets stuck off-screen)
 [Bug-50]:  https://sourceforge.net/p/robocode/bugs/50/   (Bottom-left corner anomaly)
 [Bug-51]:  https://sourceforge.net/p/robocode/bugs/51/   (Hit wall problems)
@@ -3570,12 +3545,12 @@ Currently, there is one known issue, which will be fixed with the next Beta or i
 [Bug-72]:  https://sourceforge.net/p/robocode/bugs/72/   (The game won't play sounds on 2nd launch)
 [Bug-73]:  https://sourceforge.net/p/robocode/bugs/73/   (Sound don't work)
 [Bug-74]:  https://sourceforge.net/p/robocode/bugs/74/   (Java FilePermission error during startup)
-[Bug-75]:  https://sourceforge.net/p/robocode/bugs/75/   (getTeammates() problem)
+[Bug-75]:  https://sourceforge.net/p/robocode/bugs/75/   (getTeammates\(\) problem)
 [Bug-76]:  https://sourceforge.net/p/robocode/bugs/76/   (Unique error)
 [Bug-78]:  https://sourceforge.net/p/robocode/bugs/78/   (Robots are disabled with no timer or countdown)
 [Bug-79]:  https://sourceforge.net/p/robocode/bugs/79/   (Output displayed in bursts)
 [Bug-80]:  https://sourceforge.net/p/robocode/bugs/80/   (Results file is empty with the command line)
-[Bug-81]:  https://sourceforge.net/p/robocode/bugs/80/   (Replay recording does not record paintings)
+[Bug-81]:  https://sourceforge.net/p/robocode/bugs/81/   (Replay recording does not record paintings)
 [Bug-82]:  https://sourceforge.net/p/robocode/bugs/82/   (Undo comment does not change font color of code)
 [Bug-83]:  https://sourceforge.net/p/robocode/bugs/83/   (Ranking Panel Does not update number of competitors)
 [Bug-84]:  https://sourceforge.net/p/robocode/bugs/84/   (Preferences page problem on machine w/out sound card)
@@ -3586,8 +3561,8 @@ Currently, there is one known issue, which will be fixed with the next Beta or i
 [Bug-90]:  https://sourceforge.net/p/robocode/bugs/90/   (Limit per round, not turn)
 [Bug-91]:  https://sourceforge.net/p/robocode/bugs/91/   (ConcurrentModificationException)
 [Bug-92]:  https://sourceforge.net/p/robocode/bugs/92/   (RoboRumble tries to connect with GUI)
-[Bug-93]:  https://sourceforge.net/p/robocode/bugs/93/   (onPaint(Graphics2D g) called prematurely)
-[Bug-94]:  https://sourceforge.net/p/robocode/bugs/94/   (Inconsistent Behavoir of RobocodeEngine.setVisible())
+[Bug-93]:  https://sourceforge.net/p/robocode/bugs/93/   (onPaint\(Graphics2D g\) called prematurely)
+[Bug-94]:  https://sourceforge.net/p/robocode/bugs/94/   (Inconsistent Behavoir of RobocodeEngine.setVisible\(\))
 [Bug-95]:  https://sourceforge.net/p/robocode/bugs/95/   (OutOfMemory: Robots are Being Left on the Stack)
 [Bug-96]:  https://sourceforge.net/p/robocode/bugs/96/   (Initializing Label even when no display)
 [Bug-97]:  https://sourceforge.net/p/robocode/bugs/97/   (Exception when packaging robots)
@@ -3652,10 +3627,10 @@ Currently, there is one known issue, which will be fixed with the next Beta or i
 [Bug-175]: https://sourceforge.net/p/robocode/bugs/175/  (Development robots cause problems with data files)
 [Bug-177]: https://sourceforge.net/p/robocode/bugs/177/  (Open battle menu dialog is not loading robots)
 [Bug-178]: https://sourceforge.net/p/robocode/bugs/178/  (Typing to find bot no longer works)
-[Bug-179]: https://sourceforge.net/p/robocode/bugs/179/  (Event.setTime() method should not be hidden)
-[Bug-181]: https://sourceforge.net/p/robocode/bugs/181/  (API: Typo in Documentation onBulletMissed(BulletMissedEvent))
+[Bug-179]: https://sourceforge.net/p/robocode/bugs/179/  (Event.setTime\(\) method should not be hidden)
+[Bug-181]: https://sourceforge.net/p/robocode/bugs/181/  (API: Typo in Documentation onBulletMissed\(BulletMissedEvent\))
 [Bug-176]: https://sourceforge.net/p/robocode/bugs/176/  (Editor UNDO does delete the line when no undo left)
-[Bug-180]: https://sourceforge.net/p/robocode/bugs/180/  (Editor: Find (set cursor position))
+[Bug-180]: https://sourceforge.net/p/robocode/bugs/180/  (Editor: Find \(set cursor position\))
 [Bug-182]: https://sourceforge.net/p/robocode/bugs/182/  (roborumble.sh and teamrumble.sh are broken)
 [Bug-183]: https://sourceforge.net/p/robocode/bugs/183/  (NullPointerException in BattlesRunner.runBattlesImpl)
 [Bug-184]: https://sourceforge.net/p/robocode/bugs/184/  (Custom event priority broken)
@@ -3673,8 +3648,8 @@ Currently, there is one known issue, which will be fixed with the next Beta or i
 [Bug-196]: https://sourceforge.net/p/robocode/bugs/196/  (Wrong file path used for development bots)
 [Bug-197]: https://sourceforge.net/p/robocode/bugs/197/  (Melee rumble doesn't use "smart battles")
 [Bug-199]: https://sourceforge.net/p/robocode/bugs/199/  (FontMetrics StackOverflowError)
-[Bug-200]: https://sourceforge.net/p/robocode/bugs/200/  (Graphics2D.setFont() has no effect)
-[Bug-201]: https://sourceforge.net/p/robocode/bugs/201/  (setMaxVelocity(lower than current) + reverse direction bug)
+[Bug-200]: https://sourceforge.net/p/robocode/bugs/200/  (Graphics2D.setFont\(\) has no effect)
+[Bug-201]: https://sourceforge.net/p/robocode/bugs/201/  (setMaxVelocity\(lower than current\) + reverse direction bug)
 [Bug-202]: https://sourceforge.net/p/robocode/bugs/202/  (Installer says to run robocode.jar)
 [Bug-204]: https://sourceforge.net/p/robocode/bugs/204/  (Nanobot rumble not sending melee or team parameters)
 [Bug-205]: https://sourceforge.net/p/robocode/bugs/205/  (Wrong survival scores sent by rumble client)
@@ -3695,11 +3670,11 @@ Currently, there is one known issue, which will be fixed with the next Beta or i
 [Bug-228]: https://sourceforge.net/p/robocode/bugs/228/  (Krabb.sliNk.GarmTeam 0.9v locks up in new beta)
 [Bug-229]: https://sourceforge.net/p/robocode/bugs/229/  (IllegalArgumentException on painting in some robots?)
 [Bug-230]: https://sourceforge.net/p/robocode/bugs/230/  (Lockup on start if too many bots in robots dir)
-[Bug-231]: https://sourceforge.net/p/robocode/bugs/231/  (Lockup on start if too many bots in robots dir (cont'd))
-[Bug-232]: https://sourceforge.net/p/robocode/bugs/232/  (Graphics2D.getTransform() throws NPE)
+[Bug-231]: https://sourceforge.net/p/robocode/bugs/231/  (Lockup on start if too many bots in robots dir \(cont'd\))
+[Bug-232]: https://sourceforge.net/p/robocode/bugs/232/  (Graphics2D.getTransform\(\) throws NPE)
 [Bug-233]: https://sourceforge.net/p/robocode/bugs/233/  ("Teleport")
 [Bug-234]: https://sourceforge.net/p/robocode/bugs/234/  (Source is not included)
-[Bug-236]: https://sourceforge.net/p/robocode/bugs/236/  (Robot Editor doesn't accept packagename with dot (.) in it)
+[Bug-236]: https://sourceforge.net/p/robocode/bugs/236/  (Robot Editor doesn't accept packagename with dot \(.\) in it)
 [Bug-237]: https://sourceforge.net/p/robocode/bugs/237/  (OS X 10.6: Cannot run Robocode from robocode.sh)
 [Bug-238]: https://sourceforge.net/p/robocode/bugs/238/  (OS X 10.6: The editor cannot see the JD)
 [Bug-240]: https://sourceforge.net/p/robocode/bugs/240/  (morbid.MorbidPriest_1.0 fails to load)
@@ -3712,10 +3687,10 @@ Currently, there is one known issue, which will be fixed with the next Beta or i
 [Bug-254]: https://sourceforge.net/p/robocode/bugs/254/  (Roborumble doesn't upload with EXECUTE=NOT)
 [Bug-255]: https://sourceforge.net/p/robocode/bugs/255/  (java.lang.Error: Interrupted attempt to aquire read lock)
 [Bug-257]: https://sourceforge.net/p/robocode/bugs/257/  (Team RoboRumble uploading is broken)
-[Bug-258]: https://sourceforge.net/p/robocode/bugs/258/  (isTeammate() called on null gives NullPointerException)
+[Bug-258]: https://sourceforge.net/p/robocode/bugs/258/  (isTeammate\(\) called on null gives NullPointerException)
 [Bug-259]: https://sourceforge.net/p/robocode/bugs/259/  (jlm.javaDisturbance loses substantial score in 1.7.2 Beta)
 [Bug-260]: https://sourceforge.net/p/robocode/bugs/260/  (ArrayIndexOutOfBoundsException when starting team battle)
-[Bug-261]: https://sourceforge.net/p/robocode/bugs/261/  ((.NET) condition tested on concurrently modified collection)
+[Bug-261]: https://sourceforge.net/p/robocode/bugs/261/  (\(.NET\) condition tested on concurrently modified collection)
 [Bug-262]: https://sourceforge.net/p/robocode/bugs/262/  (TeamRumble: Cannot find robot in nested .jar files)
 [Bug-263]: https://sourceforge.net/p/robocode/bugs/263/  (Cannot extract downloaded robot for editing in Robot Editor)
 [Bug-265]: https://sourceforge.net/p/robocode/bugs/265/  (Occasionally losing the bit of text in the robot console)
@@ -3723,11 +3698,11 @@ Currently, there is one known issue, which will be fixed with the next Beta or i
 [Bug-269]: https://sourceforge.net/p/robocode/bugs/269/  (Minor visual bug - Currently selected robot gets covered)
 [Bug-270]: https://sourceforge.net/p/robocode/bugs/270/  (Strange thread exceptions with kid.DeltaSquad in 1.7)
 [Bug-271]: https://sourceforge.net/p/robocode/bugs/271/  (Battle engine consumes more CPU power over time)
-[Bug-272]: https://sourceforge.net/p/robocode/bugs/272/  (isTeammate() sometimes returns false with teammates)
+[Bug-272]: https://sourceforge.net/p/robocode/bugs/272/  (isTeammate\(\) sometimes returns false with teammates)
 [Bug-274]: https://sourceforge.net/p/robocode/bugs/274/  ("Ignoring" messages in rumble are duplicated)
 [Bug-275]: https://sourceforge.net/p/robocode/bugs/275/  (Duplicate version numbers prevents uploading)
 [Bug-276]: https://sourceforge.net/p/robocode/bugs/276/  (tzu.TheArtOfWar 1.2 gets NullPointerExceptions)
-[Bug-277]: https://sourceforge.net/p/robocode/bugs/277/  (Problems with Graphics2D.fill/draw(Shape))
+[Bug-277]: https://sourceforge.net/p/robocode/bugs/277/  (Problems with Graphics2D.fill/draw\(Shape\))
 [Bug-278]: https://sourceforge.net/p/robocode/bugs/278/  (Attempting to install robocode over an existing install NPEs)
 [Bug-280]: https://sourceforge.net/p/robocode/bugs/280/  (NPE when uploading results)
 [Bug-281]: https://sourceforge.net/p/robocode/bugs/281/  (The robocode.command is missing the execute permissions bit)
@@ -3748,21 +3723,21 @@ Currently, there is one known issue, which will be fixed with the next Beta or i
 [Bug-301]: https://sourceforge.net/p/robocode/bugs/301/  (getTurnRateRadians incorrect for negative velocity)
 [Bug-302]: https://sourceforge.net/p/robocode/bugs/302/  (Hide enemy name implementation bug)
 [Bug-303]: https://sourceforge.net/p/robocode/bugs/303/  (bullet.equals semantic has been change in 1.7.3.0 version)
-[Bug-304]: https://sourceforge.net/p/robocode/bugs/304/  (setColor(null) causes NPE)
+[Bug-304]: https://sourceforge.net/p/robocode/bugs/304/  (setColor\(null\) causes NPE)
 [Bug-305]: https://sourceforge.net/p/robocode/bugs/305/  (TeamRumble priority battles bug)
 [Bug-306]: https://sourceforge.net/p/robocode/bugs/306/  (Rumble sh scripts for launching do not handle spaces in path)
-[Bug-307]: https://sourceforge.net/p/robocode/bugs/306/  (Console output cannot handle non-ascii names)
+[Bug-307]: https://sourceforge.net/p/robocode/bugs/307/  (Console output cannot handle non-ascii names)
 [Bug-308]: https://sourceforge.net/p/robocode/bugs/308/  (ConcurrentModificationException in URLJarCollector)
 [Bug-309]: https://sourceforge.net/p/robocode/bugs/309/  (robot in development generates * into filename)
 [Bug-310]: https://sourceforge.net/p/robocode/bugs/310/  (Interface Robot skips turns at end of round)
-[Bug-311]: https://sourceforge.net/p/robocode/bugs/311/  (out.write(int) uses up allocated printing quickly)
+[Bug-311]: https://sourceforge.net/p/robocode/bugs/311/  (out.write\(int\) uses up allocated printing quickly)
 [Bug-312]: https://sourceforge.net/p/robocode/bugs/312/  (Enabling Paint Freezes Robocode)
 [Bug-313]: https://sourceforge.net/p/robocode/bugs/313/  (Robocode .NET does not work on Java 7)
-[Bug-315]: https://sourceforge.net/p/robocode/bugs/315/  (Unable to change drawing color in .NET (C#))
+[Bug-315]: https://sourceforge.net/p/robocode/bugs/315/  (Unable to change drawing color in .NET \(C#\))
 [Bug-318]: https://sourceforge.net/p/robocode/bugs/318/  (Installer throws NumberFormatException on Linux 3.0)
 [Bug-319]: https://sourceforge.net/p/robocode/bugs/319/  (Package name allows bad chars)
 [Bug-320]: https://sourceforge.net/p/robocode/bugs/320/  ("About" window colors are awful)
-[Bug-323]: https://sourceforge.net/p/robocode/bugs/323/  (Robocode can't find the ECJ (Eclipse Compiler for Java))
+[Bug-323]: https://sourceforge.net/p/robocode/bugs/323/  (Robocode can't find the ECJ \(Eclipse Compiler for Java\))
 [Bug-326]: https://sourceforge.net/p/robocode/bugs/326/  (Package of team fails to load in team battles)
 [Bug-328]: https://sourceforge.net/p/robocode/bugs/328/  (Issue with the robocode.dll + # chars in the path for a dll)
 [Bug-331]: https://sourceforge.net/p/robocode/bugs/331/  (RoboRumble client has infinite timeout)
@@ -3774,19 +3749,19 @@ Currently, there is one known issue, which will be fixed with the next Beta or i
 [Bug-337]: https://sourceforge.net/p/robocode/bugs/337/  (Hangups with New Editor in 1.7.4.0)
 [Bug-338]: https://sourceforge.net/p/robocode/bugs/338/  ("Accept-Encoding: gzip" not in Roborumble HTTP Headers)
 [Bug-339]: https://sourceforge.net/p/robocode/bugs/339/  (All Text Missing)
-[Bug-340]: https://sourceforge.net/p/robocode/bugs/340/  (Robocode crash on window resize (linux-opengl))
+[Bug-340]: https://sourceforge.net/p/robocode/bugs/340/  (Robocode crash on window resize \(linux-opengl\))
 [Bug-341]: https://sourceforge.net/p/robocode/bugs/341/  (InteractiveRobots gets error "After the event was added...")
 [Bug-342]: https://sourceforge.net/p/robocode/bugs/342/  (New bots not given priority)
 [Bug-344]: https://sourceforge.net/p/robocode/bugs/344/  (BattleAdaptor missing in robocode.control.events)
 [Bug-345]: https://sourceforge.net/p/robocode/bugs/345/  (Graphics still being rendered when minimized)
 [Bug-346]: https://sourceforge.net/p/robocode/bugs/346/  (Cannot extract sources from robot packages)
 [Bug-347]: https://sourceforge.net/p/robocode/bugs/347/  (/bin/sh^M bad interpreter)
-[Bug-348]: https://sourceforge.net/p/robocode/bugs/348/  (.NET: UnauthorizedAccessException in AppDomainShell.Dispose())
+[Bug-348]: https://sourceforge.net/p/robocode/bugs/348/  (.NET: UnauthorizedAccessException in AppDomainShell.Dispose\(\))
 [Bug-349]: https://sourceforge.net/p/robocode/bugs/349/  (Instances of RobocodeEngine don't seem to be independant - memory leak and performance decrease)
 [Bug-350]: https://sourceforge.net/p/robocode/bugs/350/  (Bullet id from battle record XML file is sometimes -1 causing a NumberFormatException)
-[Bug-351]: https://sourceforge.net/p/robocode/bugs/351/  (Robot.onBattleEnded(BattleEndedEvent) provides wrong scores)
-[Bug-352]: https://sourceforge.net/p/robocode/bugs/352/  (Results from BattleCompletedEvent.getIndexedResults() are always sorted)
-[Bug-353]: https://sourceforge.net/p/robocode/bugs/353/  (RobocodeEngine.setVisible() can cause a NullPointerException)
+[Bug-351]: https://sourceforge.net/p/robocode/bugs/351/  (Robot.onBattleEnded\(BattleEndedEvent\) provides wrong scores)
+[Bug-352]: https://sourceforge.net/p/robocode/bugs/352/  (Results from BattleCompletedEvent.getIndexedResults\(\) are always sorted)
+[Bug-353]: https://sourceforge.net/p/robocode/bugs/353/  (RobocodeEngine.setVisible\(\) can cause a NullPointerException)
 [Bug-354]: https://sourceforge.net/p/robocode/bugs/354/  (Replaying an XML record can cause an ArrayIndexOutOfBoundsException)
 [Bug-355]: https://sourceforge.net/p/robocode/bugs/355/  (Priority battles not accepted for mini/micro/nano rumbles)
 [Bug-356]: https://sourceforge.net/p/robocode/bugs/356/  (Update Roborumble URLs from Darkcanuck to LiteRumble)
@@ -3831,15 +3806,15 @@ Currently, there is one known issue, which will be fixed with the next Beta or i
 [Bug-405]: https://sourceforge.net/p/robocode/bugs/405/  (Fix #405 unnecessary FileNotFound exception)
 [Bug-406]: https://sourceforge.net/p/robocode/bugs/406/  (DNS interaction is not blocked by Robocode's security manager)
 [Bug-407]: https://sourceforge.net/p/robocode/bugs/407/  (RobocodeEngine: Can't find robocode.core-1.x.jar)
-[Bug-408]: https://sourceforge.net/p/robocode/bugs/408/  (Parameter DNOSECURITY (no security manager) cause Robocode program startup access-error)
+[Bug-408]: https://sourceforge.net/p/robocode/bugs/408/  (Parameter DNOSECURITY \(no security manager\) cause Robocode program startup access-error)
 [Bug-409]: https://sourceforge.net/p/robocode/bugs/409/  (Robot repository is completely rebuilt whenever dev dir is changed via UI)
 [Bug-410]: https://sourceforge.net/p/robocode/bugs/410/  (setColors methods warn that they can be called only once per battle, but it's not true)
 [Bug-412]: https://sourceforge.net/p/robocode/bugs/412/  (Bug fix 388 breaks score display in robot buttons)
-[Bug-414]: https://sourceforge.net/p/robocode/bugs/414/  (When robots collide they change position, but the bullets are) hitting original place in the next turn)
+[Bug-414]: https://sourceforge.net/p/robocode/bugs/414/  (When robots collide they change position, but the bullets are\) hitting original place in the next turn)
 [Bug-415]: https://sourceforge.net/p/robocode/bugs/415/  (Loading pre-loaded data 1.9.4.2)
 [Bug-418]: https://sourceforge.net/p/robocode/bugs/418/  (Excluded bots are removed from LiteRumble)
 
-[Req-1]:   https://sourceforge.net/p/robocode/feature-requests/1/    (Multiple or hyper-threading CPUs (most P4s) hangs Robocode)
+[Req-1]:   https://sourceforge.net/p/robocode/feature-requests/1/    (Multiple or hyper-threading CPUs \(most P4s\) hangs Robocode)
 [Req-2]:   https://sourceforge.net/p/robocode/feature-requests/2/    (Keep window size of "New battle" window)
 [Req-3]:   https://sourceforge.net/p/robocode/feature-requests/3/    (More precise battlefield size configuration)
 [Req-4]:   https://sourceforge.net/p/robocode/feature-requests/4/    (Prevent API from loading unused features)
@@ -3866,7 +3841,7 @@ Currently, there is one known issue, which will be fixed with the next Beta or i
 [Req-30]:  https://sourceforge.net/p/robocode/feature-requests/30/   (UI Control for adjusting the TPS quickly)
 [Req-31]:  https://sourceforge.net/p/robocode/feature-requests/31/   (Redirecting Robot output, running without GUI)
 [Req-32]:  https://sourceforge.net/p/robocode/feature-requests/32/   (Bullet size)
-[Req-33]:  https://sourceforge.net/p/robocode/feature-requests/33/   (Making robots die quicker (graphically))
+[Req-33]:  https://sourceforge.net/p/robocode/feature-requests/33/   (Making robots die quicker \(graphically\))
 [Req-34]:  https://sourceforge.net/p/robocode/feature-requests/34/   (Provide javadoc for robocode.util.Utils and robocode.control)
 [Req-35]:  https://sourceforge.net/p/robocode/feature-requests/35/   (Pause Button)
 [Req-36]:  https://sourceforge.net/p/robocode/feature-requests/36/   (Initial Placement)
@@ -3889,7 +3864,7 @@ Currently, there is one known issue, which will be fixed with the next Beta or i
 [Req-63]:  https://sourceforge.net/p/robocode/feature-requests/63/   (Replay should store debug graphics)
 [Req-64]:  https://sourceforge.net/p/robocode/feature-requests/64/   (Change default battle settings like e.g. "Number of Rounds")
 [Req-65]:  https://sourceforge.net/p/robocode/feature-requests/65/   (Score % display)
-[Req-66]:  https://sourceforge.net/p/robocode/feature-requests/66/   ("onBattleIEnd(*)" Event)
+[Req-66]:  https://sourceforge.net/p/robocode/feature-requests/66/   ("onBattleIEnd\(*\)" Event)
 [Req-70]:  https://sourceforge.net/p/robocode/feature-requests/70/   (Longer package name allowed)
 [Req-74]:  https://sourceforge.net/p/robocode/feature-requests/74/   (Option for enabling/disabling robot timeouts)
 [Req-75]:  https://sourceforge.net/p/robocode/feature-requests/75/   (Add client version to POST data sent to server)
@@ -3897,15 +3872,15 @@ Currently, there is one known issue, which will be fixed with the next Beta or i
 [Req-78]:  https://sourceforge.net/p/robocode/feature-requests/78/   (Visual debugging without cpu penalty)
 [Req-80]:  https://sourceforge.net/p/robocode/feature-requests/80/   (Screenshot of battle view)
 [Req-82]:  https://sourceforge.net/p/robocode/feature-requests/82/   (Launch upload result in separate thread)
-[Req-84]:  https://sourceforge.net/p/robocode/feature-requests/84/   (Added append option in copy method (FileTransfer class))
+[Req-84]:  https://sourceforge.net/p/robocode/feature-requests/84/   (Added append option in copy method \(FileTransfer class\))
 [Req-86]:  https://sourceforge.net/p/robocode/feature-requests/86/   (Rankings should be visible when Robocode is minimized)
 [Req-88]:  https://sourceforge.net/p/robocode/feature-requests/88/   (Command Line option for saving a battle record file)
-[Req-89]:  https://sourceforge.net/p/robocode/feature-requests/89/   (Launch Robocode from .br (battle record) files)
+[Req-89]:  https://sourceforge.net/p/robocode/feature-requests/89/   (Launch Robocode from .br \(battle record\) files)
 [Req-90]:  https://sourceforge.net/p/robocode/feature-requests/90/   (Prevent JuniorRobot to be unresponsive)
 [Req-92]:  https://sourceforge.net/p/robocode/feature-requests/92/   (Scrollable properties)
 [Req-93]:  https://sourceforge.net/p/robocode/feature-requests/93/   (Rename /robots/.robotcache to /robots/.data)
 [Req-99]:  https://sourceforge.net/p/robocode/feature-requests/99/   (Move away from Jikes towards ECJ)
-[Req-101]: https://sourceforge.net/p/robocode/feature-requests/101/  (onRoundEnded())
+[Req-101]: https://sourceforge.net/p/robocode/feature-requests/101/  (onRoundEnded\(\))
 [Req-113]: https://sourceforge.net/p/robocode/feature-requests/113/  (Skipped turn events)
 [Req-114]: https://sourceforge.net/p/robocode/feature-requests/114/  (RateControlRobot vs. TeamRobot)
 [Req-115]: https://sourceforge.net/p/robocode/feature-requests/115/  (Installed package should contain readme file)
