@@ -2,8 +2,12 @@
 
 The text component of the Robot Editor has been replaced with [RSyntaxTextArea](https://github.com/bobbylight/RSyntaxTextArea). The editor themes, font sizes, keyboard shortcuts and robot templates work as before.
 
+We have run more tests of Robocode, including tests that compare it with Robocode Tank Royale through the [Robocode API Bridge](https://github.com/robocode-dev/robocode-api-bridge), which runs classic robots on Tank Royale. These tests revealed bugs in classic Robocode.
+
 ### Bugfix
 
+- A robot could intermittently miss team messages, battle events, or bullet updates when its thread read its inbox while the battle thread was adding to it. Adding and reading now use the same lock for each inbox.
+- A robot with less than 0.1 energy could fire a bullet with the energy it had left, although the smallest bullet costs 0.1 energy. It can no longer fire, so `setFireBullet()` and `fireBullet()` return `null`, and it keeps its energy. A robot with at least 0.1 energy fires as before, also when it asks for more power than it has energy left. The tests with the Robocode API Bridge revealed this bug.
 - The Robot Editor was very slow with large source files, and with very large files the syntax highlighting stopped working. A file with 20,000 lines now opens right away.
 - "Replace All" in the Robot Editor failed or inserted the wrong text when the replacement text contained `$` or `\`. These characters are now only special when using regular expressions.
 - A source file in the Robot Editor was not marked as changed after undoing changes that had been saved.
@@ -13,18 +17,6 @@ The text component of the Robot Editor has been replaced with [RSyntaxTextArea](
 - Code blocks and comments can be folded in the Robot Editor. Move the mouse to the right of the line numbers to see the fold icons.
 - The Robot Editor shows the bracket that matches the one at the cursor.
 - "Replace All" in the Robot Editor can be undone.
-
-## Version 1.13.1 (27-Dec-2026)
-
-We have run more tests of Robocode, including tests that compare it with Robocode Tank Royale through the [Robocode API Bridge](https://github.com/robocode-dev/robocode-api-bridge), which runs classic robots on Tank Royale. These tests revealed bugs in classic Robocode.
-
-### Bugfix
-
-- A robot could intermittently miss team messages, battle events, or bullet updates when its thread read its inbox while the battle thread was adding to it. Adding and reading now use the same lock for each inbox.
-- A robot with less than 0.1 energy could fire a bullet with the energy it had left, although the smallest bullet costs 0.1 energy. It can no longer fire, so `setFireBullet()` and `fireBullet()` return `null`, and it keeps its energy. A robot with at least 0.1 energy fires as before, also when it asks for more power than it has energy left. The tests with the Robocode API Bridge revealed this bug.
-
-### Changes
-
 - The built-in Eclipse Compiler for Java (ECJ) in the Robot Editor is updated to version 3.48.0 and now compiles robots as Java 8 source code instead of Java 5, so robots can use e.g. lambdas. A saved `-source 1.5` in the compiler options is now handled as `-source 1.8`, as ECJ no longer supports Java 5.
 
 ## Version 1.13.0 (02-Dec-2026)
