@@ -1,5 +1,9 @@
 ## Unreleased
 
+We have run more tests of Robocode, including tests that compare it with Robocode Tank Royale through the
+[Robocode API Bridge](https://github.com/robocode-dev/robocode-api-bridge), which runs classic robots on Tank Royale.
+These tests revealed bugs in classic Robocode.
+
 ### Bugfix
 
 - A robot could intermittently miss team messages, battle events, or bullet updates when its thread read its
