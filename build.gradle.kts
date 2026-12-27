@@ -28,6 +28,12 @@ plugins {
 
 description = "Robocode - Build the best - destroy the rest!"
 
+// The VERSION file is the only place where the version of Robocode is set. Robocode itself reads it as well.
+val robocodeVersion = file("VERSION").readText().trim()
+allprojects {
+    version = robocodeVersion
+}
+
 val ossrhUsername: String by project
 val ossrhPassword: String by project
 
@@ -158,6 +164,16 @@ fun filesWithOutdatedCopyrightYear(): List<File> =
     runCommand("git", "ls-files", "-z").split('\u0000').filter { it.isNotBlank() }.map { file(it) }
         .filter { it.isFile && copyrightYearRegex.findAll(readBytesAsText(it)).any { m -> m.groupValues[2] != currentYear } }
 
+// Checks that the top section of versions.md is the dated section of the version in VERSION. Returns null if it is.
+// An "Unreleased" section at the top is a problem too, as its changes would be missing in the release notes.
+fun releaseVersionProblem(): String? {
+    val header = file("versions.md").readLines().firstOrNull { it.startsWith("## ") }
+    val expected = Regex("## Version ${Regex.escape(robocodeVersion)} \\(\\d{2}-[A-Z][a-z]{2}-\\d{4}\\).*")
+    return if (header != null && expected.matches(header)) null else
+        "The top section of versions.md is '$header', but VERSION is $robocodeVersion " +
+                "— it must be '## Version $robocodeVersion (dd-MMM-yyyy)'"
+}
+
 // Joins the hard-wrapped lines of versions.md, as GitHub renders each line break in release notes as a new line
 fun unwrapMarkdown(markdown: String): String {
     // A heading needs a space after the #s, so a wrapped line starting with an issue number like "#140," is not one
@@ -223,6 +239,20 @@ tasks {
         }
     }
 
+    register("checkReleaseVersion") {
+        group = "verification"
+        description = "Fails if the version in VERSION is not the top section of versions.md, or not the tag in -PreleaseTag"
+        doLast {
+            val tag = project.findProperty("releaseTag") as String?
+            val problems = listOfNotNull(
+                releaseVersionProblem(),
+                if (tag != null && tag != "v$robocodeVersion") "The tag is $tag, but VERSION is $robocodeVersion" else null
+            )
+            if (problems.isNotEmpty()) throw GradleException(problems.joinToString("\n"))
+            println("The release version is $robocodeVersion")
+        }
+    }
+
     val validateReleaseCredentials by registering {
         group = "publishing"
         description = "Pre-flight credential checks required for release"
@@ -265,9 +295,7 @@ tasks {
                 .any { it.trim().startsWith("origin/") }
                 .also { pushedProc.waitFor() }
 
-            val versionHeader = file("versions.md").readLines()
-                .firstOrNull { it.startsWith("## Version ${project.version} ") }
-            val releaseNotesOk = versionHeader != null && !versionHeader.contains("not released yet")
+            val versionProblem = releaseVersionProblem()
 
             val outdatedCopyrightFiles = filesWithOutdatedCopyrightYear()
             val copyrightOk = outdatedCopyrightFiles.isEmpty()
@@ -292,7 +320,7 @@ tasks {
             println("  ${if (localTagOk) "✅" else "❌"} No local tag $expectedTag on another commit")
             println("  ${if (committedOk) "✅" else "❌"} All changes are committed")
             println("  ${if (pushedOk) "✅" else "❌"} HEAD is pushed to origin")
-            println("  ${if (releaseNotesOk) "✅" else "❌"} versions.md has a dated section for ${project.version}")
+            println("  ${if (versionProblem == null) "✅" else "❌"} The top section of versions.md is version ${project.version} with a date")
             println("  ${if (copyrightOk) "✅" else "❌"} Copyright year is $currentYear")
             println()
 
@@ -301,11 +329,11 @@ tasks {
                     if (!sshKeyOk) "SourceForge SSH key not found: $sshKey (or set sourceforgeSshKey)" else null,
                     if (!ghOk)  "GitHub CLI (gh auth status)" else null,
                     if (!remoteTagFree) "The tag $expectedTag already exists on GitHub (or GitHub could not be reached) " +
-                            "— is the version in gradle.properties bumped?" else null,
+                            "— is the version in VERSION bumped?" else null,
                     if (!localTagOk) "The local tag $expectedTag is not on HEAD — run: git tag -d $expectedTag" else null,
                     if (!committedOk) "There are changes that are not committed — commit them first" else null,
                     if (!pushedOk) "HEAD is not pushed to origin — run: git push origin main" else null,
-                    if (!releaseNotesOk) "versions.md has no section '## Version ${project.version} (<date>)'" else null,
+                    versionProblem,
                     if (!copyrightOk) "Copyright year is not $currentYear in ${outdatedCopyrightFiles.size} files " +
                             "— run: ./gradlew updateCopyrightYear" else null
                 )

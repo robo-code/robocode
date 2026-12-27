@@ -75,7 +75,7 @@ tasks {
                         zipTree(it)
                     }
             })
-            from("../versions.md")
+            from("../versions.md", "../VERSION")
         }
     }
 

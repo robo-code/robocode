@@ -23,7 +23,7 @@ tasks {
             include("**/*.*")
         }
         from("../") {
-            include("versions.md")
+            include("versions.md", "VERSION")
         }
         into("../.sandbox")
     }

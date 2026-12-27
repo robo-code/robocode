@@ -4,7 +4,7 @@
 
 **Option A — local release**
 
-Bump the version in `gradle.properties`, set the release date in `versions.md`, update the copyright year
+Bump the version in `VERSION`, set the release date in `versions.md`, update the copyright year
 (see [Step 2](#step-2--update-the-changelog)), commit, and push `main` without a tag
 (see [Step 3](#step-3--commit-and-push)). Then one command does everything: pre-flight checks → build →
 Maven Central → Chocolatey (Windows only) → GitHub Release → SourceForge (setup JAR, README.md, default download,
@@ -33,8 +33,8 @@ Always build and try Robocode before running `./gradlew release`, which publishe
 Push a version tag and GitHub Actions does everything (build → Maven Central → Chocolatey → GitHub Release):
 
 ```shell
-# 1. Bump version in gradle.properties and update versions.md, then:
-git add gradle.properties versions.md
+# 1. Bump version in VERSION and update versions.md, then:
+git add VERSION versions.md
 git commit -m "Release version 1.10.3"
 git tag v1.10.3
 git push origin main v1.10.3
@@ -162,11 +162,13 @@ sourceforgeSshKey=$PATH_TO_PRIVATE_KEY
 
 ### Step 1 — Bump the version
 
-Edit `gradle.properties` and update the version number:
+Edit `VERSION`, which only contains the version number:
 
-```properties
-version=1.10.3
 ```
+1.10.3
+```
+
+This is the only place to set the version. The build uses it, and Robocode reads it to know its own version.
 
 LiteRumble only accepts results from the client versions in `allowed_clients` in `structures.py` in
 [robo-code/literumble](https://github.com/robo-code/literumble). Open a pull request there with `jkflying` as reviewer
@@ -176,7 +178,10 @@ accepted version until then. Say in the pull request if the release changes how 
 ### Step 2 — Update the changelog
 
 Edit `versions.md` — add a new section at the top with the version and date, and describe all changes
-and bugfixes included in this release.
+and bugfixes included in this release. If there is an `## Unreleased` section, rename it to the version and date.
+
+The top section must be `## Version {version} (dd-MMM-yyyy)` with the version in `VERSION`. Otherwise, the pre-flight
+checks of `./gradlew release` and the release workflow on GitHub fail. Run `./gradlew checkReleaseVersion` to check it.
 
 Update the copyright year in all files, if this is the first release of the year:
 
@@ -191,7 +196,7 @@ with the current year. Run `./gradlew checkCopyrightYear` to check it.
 ### Step 3 — Commit and push
 
 ```shell
-git add gradle.properties versions.md
+git add VERSION versions.md
 git commit -m "Set the release date of version 1.10.3"
 git push origin main
 ```
@@ -201,7 +206,7 @@ the GitHub Release from the HEAD commit, and fetches it afterwards. The release 
 exists and skips publishing. If the tag is pushed first, the release workflow publishes the release too (Option B).
 
 The pre-flight checks of `./gradlew release` fail, and nothing is published, if the tag already exists on
-GitHub (e.g. because the version in `gradle.properties` was not bumped), if a local tag of the version is on another
+GitHub (e.g. because the version in `VERSION` was not bumped), if a local tag of the version is on another
 commit, or if there are changes that are not committed or pushed.
 
 ### Step 4 — Build all artifacts

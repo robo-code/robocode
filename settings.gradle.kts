@@ -1,7 +1,5 @@
 rootProject.name = "robocode"
 
-val version: String = providers.gradleProperty("version").get()
-
 // When releasing, a failing release step (e.g. Chocolatey) must not stop the other release steps (e.g. SourceForge).
 // Steps that depend on a failed step are still skipped, and the build fails at the end, if any step failed.
 if (gradle.startParameter.taskNames.any { it == "release" || it == ":release" }) {
@@ -27,9 +25,6 @@ include("robocode.main")
 // Check dependencies with this command:  gradlew dependencyUpdates -Drevision=release
 dependencyResolutionManagement {
     versionCatalogs {
-        create("libs") {
-            version("tankroyale", version)
-        }
         create("testLibs") {
             from(files("gradle/test-libs.versions.toml"))
         }

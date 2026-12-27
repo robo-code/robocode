@@ -19,15 +19,11 @@ java {
 }
 
 tasks {
-    val copyVersion by registering(Copy::class) {
-        from("../") {
-            include("versions.md")
+    processResources {
+        // Read by VersionManager. It is put in the package, so it cannot be mixed up with a VERSION file of another jar
+        from("../VERSION") {
+            into("net/sf/robocode/version")
         }
-        into("build/resources/main/")
-    }
-
-    compileJava {
-        dependsOn(copyVersion)
     }
 
     javadoc {

@@ -29,7 +29,7 @@ import java.net.URLConnection;
  */
 public final class VersionManager implements IVersionManager {
 
-	private static final String VERSIONS_TXT = "versions.md";
+	private static final String VERSION_FILE = "VERSION";
 	private static final String UNKNOWN_VERSION = "unknown";
 
 	private static Version version;
@@ -114,109 +114,44 @@ public final class VersionManager implements IVersionManager {
 	}
 
 	private static String getVersionFromJar() {
-		String versionString = null;
-
-		BufferedReader in = null;
-
 		try {
-			URL versionsUrl = VersionManager.class.getResource("/" + VERSIONS_TXT);
+			URL versionUrl = VersionManager.class.getResource(VERSION_FILE);
 
-			if (versionsUrl == null) {
-				logError("The URL for the " + VERSIONS_TXT + " was not found");
-				versionString = UNKNOWN_VERSION;
-			} else {
-				final URLConnection connection = versionsUrl.openConnection();
+			if (versionUrl != null) {
+				URLConnection connection = versionUrl.openConnection();
 
 				connection.setUseCaches(false);
-				final InputStream is = connection.getInputStream();
-
-				in = new BufferedReader(new InputStreamReader(is));
-
-				versionString = in.readLine();
-				while (versionString != null && !versionString.startsWith("## Version ")) {
-					versionString = in.readLine();
-				}
+				return readVersion(connection.getInputStream());
 			}
-		} catch (FileNotFoundException e) {
-			logError("No " + VERSIONS_TXT + " file in robocode.jar");
-			versionString = UNKNOWN_VERSION;
+			logError("No " + VERSION_FILE + " file in the Robocode jar");
 		} catch (IOException e) {
-			logError("Error while reading " + VERSIONS_TXT + " from robocode.jar: " + e);
-			versionString = UNKNOWN_VERSION;
-		} finally {
-			if (in != null) {
-				try {
-					in.close();
-				} catch (IOException ignored) {}
-			}
+			logError("Error while reading " + VERSION_FILE + " from the Robocode jar: " + e);
 		}
-
-		String version = UNKNOWN_VERSION;
-
-		if (versionString != null && !versionString.equals(UNKNOWN_VERSION)) {
-			try {
-				version = versionFileLineToVersion(versionString);
-			} catch (Exception ignore) {}
-		}
-		if (version.equals(UNKNOWN_VERSION)) {
-			logWarning("Getting version from file");
-			return getVersionFromFile();
-		}
-		return version;
+		logWarning("Getting version from file");
+		return getVersionFromFile();
 	}
 
 	private static String getVersionFromFile() {
-		String versionString = null;
+		File dir = FileUtil.getCwd();
 
-		FileReader fileReader = null;
-		BufferedReader in = null;
-
+		if (RobocodeProperties.isTestingOn()) {
+			dir = dir.getParentFile();
+		}
 		try {
-			File dir = FileUtil.getCwd();
-
-			if (RobocodeProperties.isTestingOn()) {
-				dir = dir.getParentFile();
-			}
-			fileReader = new FileReader(new File(dir, VERSIONS_TXT));
-			in = new BufferedReader(fileReader);
-
-			versionString = in.readLine();
+			return readVersion(new FileInputStream(new File(dir, VERSION_FILE)));
 		} catch (FileNotFoundException e) {
-			logError("No " + VERSIONS_TXT + " file.");
-			versionString = UNKNOWN_VERSION;
+			logError("No " + VERSION_FILE + " file.");
 		} catch (IOException e) {
-			logError("IO Exception reading " + VERSIONS_TXT, e);
-			versionString = UNKNOWN_VERSION;
-		} finally {
-			if (fileReader != null) {
-				try {
-					fileReader.close();
-				} catch (IOException ignored) {}
-			}
-			if (in != null) {
-				try {
-					in.close();
-				} catch (IOException ignored) {}
-			}
+			logError("IO Exception reading " + VERSION_FILE, e);
 		}
-
-		String version = UNKNOWN_VERSION;
-
-		if (versionString != null && !versionString.equals(UNKNOWN_VERSION)) {
-			try {
-				version = versionFileLineToVersion(versionString);
-			} catch (Exception ignore) {}
-		}
-		return version;
+		return UNKNOWN_VERSION;
 	}
 
-	private static String versionFileLineToVersion(String versionFileLine) {
-		String version = versionFileLine.substring("## Version ".length());
+	private static String readVersion(InputStream inputStream) throws IOException {
+		try (BufferedReader in = new BufferedReader(new InputStreamReader(inputStream))) {
+			String version = in.readLine();
 
-		int index = version.indexOf('(');
-		if (index >= 0) {
-			version = version.substring(0, index);
+			return version == null || version.trim().isEmpty() ? UNKNOWN_VERSION : version.trim();
 		}
-		return version.trim();
 	}
 }

@@ -23,5 +23,5 @@ The Robocode website, https://robocode.sourceforge.io/, is the SourceForge proje
 - SFTP cannot delete a directory tree; `sourceForgeRemoveTree` in `build.gradle.kts` lists and deletes it one level at a time. On Windows, run Gradle with `MSYS_NO_PATHCONV=1` from Git Bash when passing a server path like `/home/...` as a property, or Git Bash turns it into a Windows path.
 - The downloads are on `frs.sourceforge.net` in `/home/frs/project/robocode/robocode/`, one directory per version with the setup JAR and `README.md`.
 - Docker publishing is deliberately separate from the release task. Publish the RoboRumble image (`zamboch/roborumble`) with `./gradlew dockerPush` only when it is explicitly required.
-- Pushing a `v*` version tag triggers the GitHub Actions release workflow. Update `gradle.properties` and `versions.md` before creating the tag.
+- Pushing a `v*` version tag triggers the GitHub Actions release workflow. Update `VERSION` and `versions.md` before creating the tag.
 - Never run publishing or release commands unless the user explicitly authorizes the external release.
