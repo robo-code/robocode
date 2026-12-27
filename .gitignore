@@ -1,6 +1,7 @@
 .idea/
 *.class
 .gradle
+.kotlin/
 **/build/
 .sandbox
 robocode.tests/screenshots/
