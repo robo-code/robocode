@@ -914,7 +914,7 @@ public final class RobotPeer implements IRobotPeerBattle, IRobotPeer {
 			if (bulletCmd.isConsumed()) {
 				continue;
 			}
-			if (gunHeat > 0 || energy == 0) {
+			if (gunHeat > 0 || energy < Rules.MIN_BULLET_POWER) {
 				return;
 			}
 

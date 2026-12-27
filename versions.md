@@ -4,6 +4,9 @@
 
 - A robot could intermittently miss team messages, battle events, or bullet updates when its thread read its
   inbox while the battle thread was adding to it. Adding and reading now use the same lock for each inbox.
+- A robot with less than 0.1 energy could fire a bullet with the energy it had left, although the smallest bullet costs
+  0.1 energy. It can no longer fire, so `setFireBullet()` and `fireBullet()` return `null`, and it keeps its energy. A
+  robot with at least 0.1 energy fires as before, also when it asks for more power than it has energy left.
 
 ## Version 1.13.0 (02-Dec-2026)
 

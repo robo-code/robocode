@@ -340,6 +340,10 @@ public class AdvancedRobot extends _AdvancedRadiansRobot implements IAdvancedRob
 	 * Note that the gun cannot fire if the gun is overheated, meaning that
 	 * {@link #getGunHeat()} returns a value &gt; 0.
 	 * <p>
+	 * A robot with less energy than {@link Rules#MIN_BULLET_POWER} (0.1) cannot
+	 * fire. If the robot has at least that much energy, but less than the
+	 * specified bullet power, the bullet gets the energy the robot has left.
+	 * <p>
 	 * An event is generated when the bullet hits a robot, wall, or another
 	 * bullet.
 	 * <p>
@@ -394,6 +398,10 @@ public class AdvancedRobot extends _AdvancedRadiansRobot implements IAdvancedRob
 	 * <p>
 	 * Note that the gun cannot fire if the gun is overheated, meaning that
 	 * {@link #getGunHeat()} returns a value &gt; 0.
+	 * <p>
+	 * A robot with less energy than {@link Rules#MIN_BULLET_POWER} (0.1) cannot
+	 * fire. If the robot has at least that much energy, but less than the
+	 * specified bullet power, the bullet gets the energy the robot has left.
 	 * <p>
 	 * A event is generated when the bullet hits a robot
 	 * ({@link BulletHitEvent}), wall ({@link BulletMissedEvent}), or another

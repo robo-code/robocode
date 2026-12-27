@@ -484,7 +484,7 @@ public class BasicRobotProxy extends HostingRobotProxy implements IBasicRobotPee
 			println("SYSTEM: You cannot call fire(NaN)");
 			return null;
 		}
-		if (getGunHeatImpl() > 0 || getEnergyImpl() == 0) {
+		if (getGunHeatImpl() > 0 || getEnergyImpl() < Rules.MIN_BULLET_POWER) {
 			return null;
 		}
 
