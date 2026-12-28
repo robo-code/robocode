@@ -17,6 +17,9 @@ package robocode;
  * <p>
  * A team of droids plus at least one non-droid team robot can have a crucial edge over another
  * team without droids (and the same number of robots) due to the additional 20 energy points.
+ * <p>
+ * A droid that is the first robot in the list of team members is also the team leader, and
+ * starts with 220 energy. See {@link TeamRobot} about the team leader.
  *
  * @see JuniorRobot
  * @see Robot

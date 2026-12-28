@@ -37,6 +37,16 @@ import java.util.Vector;
  * With this example, two different robots are members (MyFirstLeader and
  * MyFirstDroid). But you can include any TeamRobot you want.
  * <p>
+ * The first robot in the list is the <em>team leader</em>. It starts each round with
+ * 100 extra energy, i.e. 200 energy, or 220 energy if it is also a {@link Droid}.
+ * When the team leader dies, each teammate that is still alive loses 30 energy, so
+ * protect your leader!
+ * <p>
+ * A teammate with 30 energy or less, droid or not, does not die from this. It is left
+ * with 0 energy, which means that it is disabled: it cannot move or fire, and the next
+ * bullet that hits it kills it. It still counts as alive, and the round continues until
+ * only one team is left.
+ * <p>
  * If you have not done already, you should start by creating a {@link Robot} or
  * {@link AdvancedRobot} before you make your first TeamRobot.
  *
