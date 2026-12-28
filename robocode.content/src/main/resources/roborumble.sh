@@ -22,17 +22,22 @@ pwd=$(pwd)
 cd "${0%/*}" || exit
 
 if [ "$exit_code" -ne 100 ]; then
-  # Run RoboRumble
-  java \
-    -cp "libs/*" \
-    -Xmx512M \
-    -Xdock:name=RoboRumble \
-    -Xdock:icon=roborumble.ico \
-    -XX:+IgnoreUnrecognizedVMOptions \
-    "--add-opens=java.base/sun.net.www.protocol.jar=ALL-UNNAMED" \
-    "--add-opens=java.base/java.lang.reflect=ALL-UNNAMED" \
-    roborumble.RoboRumbleAtHome \
-    ./roborumble/roborumble.txt
+  # Run RoboRumble. It ends with exit status 75 when it wants to be started again (see RESTART in roborumble.txt)
+  rumble_status=75
+  while [ "$rumble_status" -eq 75 ]; do
+    java \
+      -cp "libs/*" \
+      -Xmx512M \
+      -Xdock:name=RoboRumble \
+      -Xdock:icon=roborumble.ico \
+      -XX:+IgnoreUnrecognizedVMOptions \
+      "--add-opens=java.base/sun.net.www.protocol.jar=ALL-UNNAMED" \
+      "--add-opens=java.base/java.lang.reflect=ALL-UNNAMED" \
+      -Drobocode.roborumble.restartable=true \
+      roborumble.RoboRumbleAtHome \
+      ./roborumble/roborumble.txt
+    rumble_status=$?
+  done
 fi
 
 # Restore present work directory

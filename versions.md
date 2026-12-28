@@ -18,6 +18,7 @@ We have run more tests of Robocode, including tests that compare it with Robocod
 
 ### Changes
 
+- The RoboRumble client now restarts itself after 20 battles, when the results have been uploaded. Some robots leave threads running after a battle that cannot be stopped, and these kept using CPU time and slowed down all battles that followed, which gave wrong scores. The new `RESTART` setting changes the number of battles, and `RESTART=0` turns it off. It only works with the start scripts, e.g. `roborumble.sh`. A client started in another way keeps running as before. `NUMBATTLES` for the RoboRumble is now 20 instead of 50, so that it uploads and restarts after 20 battles.
 - The Robot Editor shows the open files in tabs instead of windows inside the window. Use Ctrl+W (Cmd+W on macOS) or the cross on a tab to close it. Opening a file that is already open shows its tab.
 - The output of the compiler is shown below the source code instead of in a dialog. Click on an error to go to its line. The lines that the `-verbose` option of the compiler writes for each class are not shown.
 - The new "Robocode Dark Theme" can be selected with "Change Editor Theme" in the View menu.

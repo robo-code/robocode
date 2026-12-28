@@ -31,6 +31,12 @@ import java.util.Properties;
  */
 public class RoboRumbleAtHome {
 
+    /** Exit status that asks the start script to start the client again. The start scripts check for this value. */
+    private static final int EXIT_STATUS_RESTART = 75;
+
+    /** System property set by start scripts that start the client again when it ends with EXIT_STATUS_RESTART. */
+    private static final String RESTARTABLE = "robocode.roborumble.restartable";
+
     public static void main(String[] args) {
 
         // Get the associated parameters file
@@ -80,7 +86,14 @@ public class RoboRumbleAtHome {
         String runonly = properties.getProperty("RUNONLY", "GENERAL");
         String melee = properties.getProperty("MELEE", "NOT");
 
+        // Number of battles after which to restart; 0 to never restart.
+        // Without a start script that starts the client again, it must keep running.
+        int restart = Boolean.getBoolean(RESTARTABLE)
+                ? Integer.parseInt(properties.getProperty("RESTART", "20").trim())
+                : 0;
+
         int iterations = 0;
+        int battlesRun = 0;
         long lastdownload = 0;
         boolean ratingsdownloaded = false;
         boolean participantsdownloaded;
@@ -160,7 +173,7 @@ public class RoboRumbleAtHome {
                         System.out.println("Executing battles ...");
                     }
 
-                    engine.runBattlesImpl(isMelee);
+                    battlesRun += engine.runBattlesImpl(isMelee);
                 }
             }
 
@@ -180,6 +193,12 @@ public class RoboRumbleAtHome {
             }
 
             iterations++;
+
+            // Robot threads that ignore being stopped can only be ended by ending the Java process
+            if (iterates.equals("YES") && restart > 0 && battlesRun >= restart) {
+                System.out.println("Restarting after " + battlesRun + " battles ...");
+                System.exit(EXIT_STATUS_RESTART);
+            }
         } while (iterates.equals("YES"));
 
         // With Java 5 this causes a IllegalThreadStateException, but not in Java 6

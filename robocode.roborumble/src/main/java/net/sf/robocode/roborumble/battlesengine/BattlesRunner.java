@@ -81,7 +81,12 @@ public class BattlesRunner {
 		return (engine != null) ? engine.getVersion() : null;
 	}
 	
-	public void runBattlesImpl(boolean melee) {
+	/**
+	 * Runs the battles in the input file.
+	 *
+	 * @return the number of battles that were run.
+	 */
+	public int runBattlesImpl(boolean melee) {
 		// Initialize objects
 		BattlefieldSpecification field = new BattlefieldSpecification(fieldlen, fieldhei);
 		BattleSpecification battle = new BattleSpecification(numrounds, field, (new RobotSpecification[2]));
@@ -89,17 +94,18 @@ public class BattlesRunner {
 		// Read input file
 		ArrayList<RumbleBattle> rumbleBattles = new ArrayList<RumbleBattle>();
 		if (inputfile.readRumbleBattles(rumbleBattles)) {
-			return;
+			return 0;
 		}
 
 		// open output file
 		PrintStream outtxt = getRedirectedOutput();
 		if (outtxt == null) {
-			return;
+			return 0;
 		}
 
 		// run battle
 		int index = 0;
+		int battlesRun = 0;
 
 		while (index < rumbleBattles.size()) {
 			RumbleBattle rumbleBattle = rumbleBattles.get(index);
@@ -125,6 +131,7 @@ public class BattlesRunner {
 						Logger.realErr.println("Skipping battle because the robot data could not be deleted: " + enemies);
 					} else {
 						engine.runBattle(specification, true);
+						battlesRun++;
 						if (lastResults != null && lastResults.length > 1) {
 							dumpResults(outtxt, lastResults, rumbleBattle, melee);
 						}
@@ -138,6 +145,7 @@ public class BattlesRunner {
 
 		// close
 		outtxt.close();
+		return battlesRun;
 	}
 
 	/**

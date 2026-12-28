@@ -46,11 +46,18 @@ EXCLUDE=
 #           If set to YES, the rumble will restart with new battles every time
 #           the battles have been executed, and it will run infinitely until
 #           terminated.
+#
+# RESTART   With ITERATE=YES, the rumble ends and its start script starts it
+#           again when at least this number of battles have been executed and the
+#           results have been uploaded. This gets rid of the threads of robots
+#           that do not stop after a battle, which otherwise keep using CPU time
+#           and slow down the battles that follow. Use 0 to never restart.
 
 DOWNLOAD=YES
 EXECUTE=YES
 UPLOAD=YES
 ITERATE=YES
+RESTART=20
 
 # MELEE     Must be set if this rumble is meant for melee battles.
 #
