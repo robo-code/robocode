@@ -1,4 +1,4 @@
-## Version 1.14.0 (not released yet)
+## Version 1.14.0 (30-Dec-2026)
 
 Thanks go to [Nick Hofstede](https://github.com/nhofsted) for finding out that threads left running by some robots slow down the RoboRumble client, and for fixing it in #147 ❤️.
 
