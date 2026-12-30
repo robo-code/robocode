@@ -38,6 +38,12 @@ public class ResultsUpload {
 	/** The most results the server takes in one batch upload. */
 	static final int MAX_BATCH_SIZE = 100;
 
+	/**
+	 * The least time to wait for the answer to a batch upload, in milliseconds. It is longer than the 30 seconds the
+	 * proxy of LiteRumble waits, as the results a lost answer was for are uploaded again.
+	 */
+	static final int MIN_BATCH_READ_TIMEOUT = 60000;
+
 	private static final String SINGLE_UPLOAD_PATH = "/UploadedResults";
 
 	/** The answer for the n-th result in a batch, e.g. "2: OK. Bot1 vs Bot2 added to queue". */
@@ -340,6 +346,8 @@ public class ResultsUpload {
 			System.out.println("Uploading " + batch.size() + " results to " + batchUrl + " as " + user);
 			URLConnection conn = FileTransfer.openOutputURLConnection(new URL(batchUrl));
 
+			conn.setReadTimeout(Math.max(conn.getReadTimeout(), MIN_BATCH_READ_TIMEOUT));
+
 			if (conn instanceof HttpURLConnection) {
 				// A redirect means that the server does not have the batch upload at this URL
 				((HttpURLConnection) conn).setInstanceFollowRedirects(false);
@@ -413,9 +421,13 @@ public class ResultsUpload {
 
 	/**
 	 * Returns whether an HTTP status of a batch upload means that the server did not handle the batch, e.g. as it
-	 * has no batch upload, as opposed to a temporary error, e.g. 500 or 503, after which the results are kept.
+	 * has no batch upload, as opposed to a temporary error, e.g. 408 Request Timeout, 429 Too Many Requests, 500 or
+	 * 503, after which the results are kept.
 	 */
 	static boolean isNotHandled(int status) {
+		if (status == HttpURLConnection.HTTP_CLIENT_TIMEOUT || status == 429) {
+			return false;
+		}
 		return (status >= 300 && status < 500) || status == HttpURLConnection.HTTP_NOT_IMPLEMENTED;
 	}
 

@@ -4,6 +4,7 @@
 
 - Running Robocode with `-nodisplay` or `-tps` could save the TPS from the command line in the settings, e.g. the first time after installing it, so the next start with the GUI ran battles at that TPS, e.g. the maximum with `-nodisplay`. The TPS from the command line now only applies to that run.
 - The RoboRumble client stopped uploading the results when the server asked for a battle with a robot without a version.
+- The RoboRumble client stopped with an error when it uploaded the results of a robot whose code size was unknown, e.g. as its JAR file was missing, and the related competitions like the MiniRumble were used. Such a battle is now only uploaded to the general competition.
 - When the RoboRumble client could not upload a result to one of the related competitions, e.g. the MicroRumble, it uploaded the battle again to all of them, so the others counted it twice. It is now only uploaded again to the competitions that did not take it.
 
 ### Changes

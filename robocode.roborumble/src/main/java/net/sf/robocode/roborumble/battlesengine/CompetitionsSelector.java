@@ -75,7 +75,12 @@ public class CompetitionsSelector {
 		}
 	}
 
+	/**
+	 * Returns whether both robots are smaller than the maximum code size. A robot whose code size is unknown, e.g. as
+	 * its JAR file is missing, is not in the competition.
+	 */
 	public boolean checkCompetitorsForSize(String bot1, String bot2, long maxsize) {
-		return checkCompetitorForSize(bot1, maxsize) && checkCompetitorForSize(bot2, maxsize);
+		return Boolean.TRUE.equals(checkCompetitorForSize(bot1, maxsize))
+				&& Boolean.TRUE.equals(checkCompetitorForSize(bot2, maxsize));
 	}
 }

@@ -268,14 +268,51 @@ public class ResultsUploadTest {
 
 	@Test
 	public void theResultsAreKeptOnATemporaryErrorOfTheServer() throws IOException {
-		batchStatus = 503;
-		batchAnswer = lines -> "Service Unavailable";
-		writeResults(2);
+		for (int status : new int[] {408, 429, 500, 503}) {
+			batchStatus = status;
+			batchAnswer = lines -> "Try again later";
+			paths.clear();
+			writeResults(2);
+
+			upload(defaultProperties());
+
+			Assertions.assertEquals(Collections.singletonList("/UploadedResultsBatch"), paths, "HTTP status " + status);
+			Assertions.assertEquals(kept(0, 1), Files.readAllLines(resultsFile()), "HTTP status " + status);
+		}
+	}
+
+	@Test
+	public void onlyTheResultsAfterAnAcceptedBatchAreUploadedOneAtATime() throws IOException {
+		// The first batch is accepted, and the second is not handled. The status is read before the answer is made,
+		// so the first answer sets the status of the second.
+		batchAnswer = lines -> {
+			batchStatus = 404;
+			return allOk(lines.size());
+		};
+		writeResults(ResultsUpload.MAX_BATCH_SIZE + 2);
 
 		upload(defaultProperties());
 
-		Assertions.assertEquals(Collections.singletonList("/UploadedResultsBatch"), paths);
-		Assertions.assertEquals(kept(0, 1), Files.readAllLines(resultsFile()));
+		Assertions.assertEquals(Arrays.asList("/UploadedResultsBatch", "/UploadedResultsBatch", "/UploadedResults",
+				"/UploadedResults"), paths);
+		Assertions.assertTrue(bodies.get(2).get(0).contains("&time=" + (1000000 + ResultsUpload.MAX_BATCH_SIZE) + "&"),
+				bodies.get(2).get(0));
+		Assertions.assertTrue(bodies.get(3).get(0).contains("&time=" + (1000000 + ResultsUpload.MAX_BATCH_SIZE + 1) + "&"),
+				bodies.get(3).get(0));
+		Assertions.assertFalse(Files.exists(resultsFile()), "all results were uploaded");
+	}
+
+	@Test
+	public void aBattleWithARobotOfUnknownCodeSizeIsOnlyUploadedToTheGeneralCompetition() throws IOException {
+		batchAnswer = lines -> allOk(lines.size());
+		Files.write(resultsFile(), Arrays.asList(GAME + ",35,800x600,tester,1000000,GENERAL", "Alpha 1.0,600,300,20",
+				"Unknown 1.0,400,200,15"));
+
+		upload(withRelatedCompetitions(defaultProperties()));
+
+		Assertions.assertEquals(1, bodies.get(0).size());
+		Assertions.assertTrue(bodies.get(0).get(0).startsWith("game=" + GAME + "&"), bodies.get(0).get(0));
+		Assertions.assertFalse(Files.exists(resultsFile()), "the battle was uploaded");
 	}
 
 	@Test
