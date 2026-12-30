@@ -59,6 +59,9 @@ public class ResultsUploadTest {
 	/** Where a batch upload is redirected to, or null. */
 	private String batchLocation;
 
+	/** The HTTP status of an upload of one result. */
+	private int singleStatus = 200;
+
 	/** Answers an upload of one result, given its line. */
 	private Function<String, String> singleAnswer = line -> "OK. Alpha vs Bravo added to queue in 3ms";
 
@@ -84,7 +87,7 @@ public class ResultsUploadTest {
 		});
 		server.createContext("/UploadedResults", exchange -> {
 			List<String> lines = record(exchange);
-			answer(exchange, 200, singleAnswer.apply(lines.get(0)));
+			answer(exchange, singleStatus, singleAnswer.apply(lines.get(0)));
 		});
 		server.createContext("/Moved", exchange -> {
 			record(exchange);
@@ -158,7 +161,7 @@ public class ResultsUploadTest {
 		batchAnswer = lines -> {
 			throw new IllegalStateException("the server failed");
 		};
-		singleAnswer = line -> "ERROR. Try again later";
+		singleStatus = 503;
 		writeResults(2);
 
 		upload(defaultProperties());
@@ -292,10 +295,10 @@ public class ResultsUploadTest {
 
 	@Test
 	public void theResultsAreKeptOnATemporaryErrorOfTheServer() throws IOException {
-		for (int status : new int[] {408, 429, 500, 503}) {
+		for (int status : new int[] {408, 429, 500, 502, 503, 504}) {
 			batchStatus = status;
 			batchAnswer = lines -> "Try again later";
-			singleAnswer = line -> "ERROR. Try again later";
+			singleStatus = 503;
 			paths.clear();
 			writeResults(2);
 
@@ -311,7 +314,7 @@ public class ResultsUploadTest {
 	public void noMoreBatchesAreSentWhenTheServerCannotTakeAResultAfterATemporaryError() throws IOException {
 		batchStatus = 503;
 		batchAnswer = lines -> "Try again later";
-		singleAnswer = line -> "ERROR. Try again later";
+		singleStatus = 503;
 		writeResults(ResultsUpload.MAX_BATCH_SIZE + 2);
 
 		upload(defaultProperties());
@@ -368,6 +371,38 @@ public class ResultsUploadTest {
 		upload(defaultProperties());
 
 		Assertions.assertFalse(Files.exists(resultsFile()), "the result was uploaded");
+	}
+
+	@Test
+	public void aRefusedResultDoesNotHoldBackTheOthersAfterATemporaryError() throws IOException {
+		batchStatus = 503;
+		batchAnswer = lines -> "Try again later";
+		singleAnswer = line -> line.contains("&time=1000000&") ? "ERROR. Refused" : "OK. Added to queue";
+		writeResults(3);
+
+		upload(defaultProperties());
+
+		Assertions.assertEquals(kept(0), Files.readAllLines(resultsFile()));
+	}
+
+	@Test
+	public void aBattleIsTooOldAfter24Hours() {
+		long now = 1800000000000L;
+		long day = 24 * 60 * 60 * 1000L;
+
+		Assertions.assertFalse(ResultsUpload.isTooOld(String.valueOf(now - day), now));
+		Assertions.assertTrue(ResultsUpload.isTooOld(String.valueOf(now - day - 1), now));
+		Assertions.assertTrue(ResultsUpload.isTooOld("12x", now), "the time cannot be read");
+	}
+
+	@Test
+	public void blankLinesInTheResultsFileAreIgnored() throws IOException {
+		batchAnswer = lines -> allOk(lines.size());
+		List<String> battle = battle(0);
+		Files.write(resultsFile(), Arrays.asList("", battle.get(0), "", battle.get(1), battle.get(2), ""));
+
+		Assertions.assertFalse(outputOf(defaultProperties()).contains("damaged"));
+		Assertions.assertEquals(1, bodies.get(0).size());
 	}
 
 	@Test

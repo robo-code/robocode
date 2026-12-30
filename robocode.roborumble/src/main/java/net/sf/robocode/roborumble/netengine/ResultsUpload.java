@@ -121,6 +121,9 @@ public class ResultsUpload {
 			String record;
 
 			while ((record = br.readLine()) != null) {
+				if (record.trim().length() == 0) {
+					continue;
+				}
 				if (record.startsWith(game + ",")) {
 					if (status != 2) {
 						printDamaged(match + (status == 1 ? " " + bot1 : ""));
@@ -367,8 +370,8 @@ public class ResultsUpload {
 	/**
 	 * Uploads the results in batches if the server can take them, or else one at a time, and marks the uploads
 	 * that failed. After a temporary error of a batch upload, the first result it did not take is uploaded on its own.
-	 * If the server takes it, the rest of that batch is uploaded one at a time before the next batch, and if not, all
-	 * the remaining results are kept for the next upload.
+	 * If the server answers it, also when it refuses the result, the rest of that batch is uploaded one at a time before
+	 * the next batch, and if not, all the remaining results are kept for the next upload.
 	 */
 	private void send(List<Upload> uploads, Vector<String> results, PrintStream battlesnum,
 			PrintStream prioritybattles) {
@@ -400,15 +403,14 @@ public class ResultsUpload {
 				if (failed.isEmpty()) {
 					continue;
 				}
-				sendOneAtATime(failed.subList(0, 1), results, battlesnum, prioritybattles);
-				if (failed.get(0).failed) {
+				if (!sendOne(failed.get(0), results, battlesnum, prioritybattles)) {
 					System.out.println("The server cannot take the results now. Keeping them for the next upload.");
 					for (Upload upload : uploads.subList(end, uploads.size())) {
 						upload.failed = true;
 					}
 					return;
 				}
-				System.out.println("The server took a result on its own. Uploading the rest of the batch one at a time.");
+				System.out.println("The server answered a result on its own. Uploading the rest of the batch one at a time.");
 				sendOneAtATime(failed.subList(1, failed.size()), results, battlesnum, prioritybattles);
 			}
 		}
@@ -418,7 +420,20 @@ public class ResultsUpload {
 	private void sendOneAtATime(List<Upload> uploads, Vector<String> results, PrintStream battlesnum,
 			PrintStream prioritybattles) {
 		for (Upload upload : uploads) {
+			sendOne(upload, results, battlesnum, prioritybattles);
+		}
+	}
+
+	/** Uploads one result, marks whether it failed, and returns whether the server answered, also with a refusal. */
+	private boolean sendOne(Upload upload, Vector<String> results, PrintStream battlesnum,
+			PrintStream prioritybattles) {
+		upload.failed = true;
+		try {
 			upload.failed = !senddata(upload.game, upload.data, results, upload.battle, battlesnum, prioritybattles);
+			return true;
+		} catch (IOException e) {
+			System.out.println(e);
+			return false;
 		}
 	}
 
@@ -634,8 +649,12 @@ public class ResultsUpload {
 		return null;
 	}
 
-	/** Uploads one result, and returns whether the server took it. */
-	private boolean senddata(String game, String data, Vector<String> results, int i, PrintStream battlesnum, PrintStream prioritybattles) {
+	/**
+	 * Uploads one result, and returns whether the server took it.
+	 *
+	 * @throws IOException if the server did not answer, or answered with an HTTP error.
+	 */
+	private boolean senddata(String game, String data, Vector<String> results, int i, PrintStream battlesnum, PrintStream prioritybattles) throws IOException {
 		boolean ok = false;
 		OutputStream out = null;
 		OutputStreamWriter outputStreamWriter = null;
@@ -690,9 +709,6 @@ public class ResultsUpload {
 					System.out.println(line);
 				}
 			}
-		} catch (IOException e) {
-			System.out.println(e);
-			ok = false;
 		} finally {
 			if (wr != null) {
 				wr.close();
