@@ -1,3 +1,9 @@
+## Version 1.14.1 (not released yet)
+
+### Bugfix
+
+- Running Robocode with `-nodisplay` or `-tps` could save the TPS from the command line in the settings, e.g. the first time after installing it, so the next start with the GUI ran battles at that TPS, e.g. the maximum with `-nodisplay`. The TPS from the command line now only applies to that run.
+
 ## Version 1.14.0 (30-Dec-2026)
 
 Thanks go to [Nick Hofstede](https://github.com/nhofsted) for finding out that threads left running by some robots slow down the RoboRumble client, and for fixing it in #147 ❤️.

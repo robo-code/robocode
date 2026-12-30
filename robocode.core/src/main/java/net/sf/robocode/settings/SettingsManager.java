@@ -405,6 +405,10 @@ public class SettingsManager implements ISettingsManager {
 		props.setProperty(OPTIONS_BATTLE_DESIREDTPS, "" + optionsBattleDesiredTPS);
 	}
 
+	public void setOptionsBattleDesiredTPSForThisRun(int optionsBattleDesiredTPS) {
+		this.optionsBattleDesiredTPS = optionsBattleDesiredTPS;
+	}
+
 	public boolean getOptionsSoundEnableSound() {
 		return optionsSoundEnableSound;
 	}

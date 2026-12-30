@@ -92,6 +92,12 @@ public interface ISettingsManager {
 
 	void setOptionsBattleDesiredTPS(int optionsBattleDesiredTPS);
 
+	/**
+	 * Sets the TPS for this run only, e.g. from -tps or -nodisplay, so saving the settings keeps the TPS chosen
+	 * by the user.
+	 */
+	void setOptionsBattleDesiredTPSForThisRun(int optionsBattleDesiredTPS);
+
 	boolean getOptionsSoundEnableSound();
 
 	void setOptionsSoundEnableSound(boolean optionsSoundEnableSound);

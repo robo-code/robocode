@@ -23,7 +23,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Tests the settings when there is no robocode.properties yet, e.g. the first time Robocode runs after installing it.
+ * Tests the settings when there is no robocode.properties yet, e.g. the first time Robocode runs after installing it,
+ * and that the TPS set for one run is not saved.
  */
 class SettingsManagerTest {
 
@@ -81,6 +82,47 @@ class SettingsManagerTest {
 		assertTrue(settings.getOptionsCommonEnableReplayRecording());
 		assertTrue(settings.getOptionsCommonEnableAutoRecording());
 		assertEquals("csv", settings.getOptionsCommonRecordingFormat());
+	}
+
+	@Test
+	void doesNotSaveTheTpsForThisRunOnTheFirstRun() {
+		SettingsManager settings = newSettingsWithConfigDir();
+
+		settings.setOptionsBattleDesiredTPSForThisRun(10000);
+		settings.saveProperties();
+
+		assertEquals(10000, settings.getOptionsBattleDesiredTPS());
+		assertEquals(30, new SettingsManager().getOptionsBattleDesiredTPS());
+	}
+
+	@Test
+	void keepsTheSavedTpsWhenTheTpsIsSetForThisRun() {
+		SettingsManager settings = newSettingsWithConfigDir();
+		settings.setOptionsBattleDesiredTPS(50);
+		settings.saveProperties();
+
+		SettingsManager nextRun = new SettingsManager();
+		nextRun.setOptionsBattleDesiredTPSForThisRun(10000);
+		nextRun.saveProperties();
+
+		assertEquals(50, new SettingsManager().getOptionsBattleDesiredTPS());
+	}
+
+	@Test
+	void savesTheTpsChosenAfterTheTpsForThisRun() {
+		SettingsManager settings = newSettingsWithConfigDir();
+
+		settings.setOptionsBattleDesiredTPSForThisRun(10000);
+		settings.setOptionsBattleDesiredTPS(65);
+		settings.saveProperties();
+
+		assertEquals(65, new SettingsManager().getOptionsBattleDesiredTPS());
+	}
+
+	private SettingsManager newSettingsWithConfigDir() {
+		File configDir = FileUtil.getRobocodeConfigFile().getParentFile();
+		assertTrue(configDir.isDirectory() || configDir.mkdirs());
+		return new SettingsManager();
 	}
 
 	private static void clearSystemProperties() {

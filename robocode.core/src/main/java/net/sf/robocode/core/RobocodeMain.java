@@ -122,7 +122,7 @@ public final class RobocodeMain extends RobocodeMainBase {
 			if (windowManager != null && windowManager.isGUIEnabled()) {
 				windowManager.init();
 			}
-			properties.setOptionsBattleDesiredTPS(setup.tps);
+			properties.setOptionsBattleDesiredTPSForThisRun(setup.tps);
 
 			battleManager.addListener(battleObserver);
 
