@@ -53,6 +53,9 @@ public class ResultsUploadTest {
 	/** The HTTP status of a batch upload, when the server has it. */
 	private int batchStatus = 200;
 
+	/** Whether the connection is closed in the middle of the answer of a batch upload. */
+	private boolean cutOffBatchAnswer;
+
 	/** Where a batch upload is redirected to, or null. */
 	private String batchLocation;
 
@@ -66,6 +69,12 @@ public class ResultsUploadTest {
 			List<String> lines = record(exchange);
 			if (batchLocation != null) {
 				exchange.getResponseHeaders().set("Location", batchLocation);
+			}
+			if (cutOffBatchAnswer) {
+				exchange.sendResponseHeaders(200, 0); // chunked, so the client can tell that the end is missing
+				exchange.getResponseBody().write(batchAnswer.apply(lines).getBytes(StandardCharsets.UTF_8));
+				exchange.getResponseBody().flush();
+				throw new IOException("the connection was cut off");
 			}
 			if (batchAnswer == null) {
 				answer(exchange, 404, "Not Found");
@@ -325,6 +334,43 @@ public class ResultsUploadTest {
 	}
 
 	@Test
+	public void onlyTheResultsWithoutAnAnswerAreUploadedAgainWhenTheAnswerIsCutOff() throws IOException {
+		batchAnswer = lines -> "1: OK. Alpha vs Bravo added to queue\n";
+		cutOffBatchAnswer = true;
+		writeResults(3);
+
+		upload(defaultProperties());
+
+		Assertions.assertEquals(Arrays.asList("/UploadedResultsBatch", "/UploadedResults", "/UploadedResults"), paths);
+		Assertions.assertTrue(bodies.get(1).get(0).contains("&time=1000001&"), bodies.get(1).get(0));
+		Assertions.assertTrue(bodies.get(2).get(0).contains("&time=1000002&"), bodies.get(2).get(0));
+		Assertions.assertFalse(Files.exists(resultsFile()), "all results were uploaded");
+	}
+
+	@Test
+	public void aRobotWithTheNameOfTheGameIsNoHeader() throws IOException {
+		batchAnswer = lines -> allOk(lines.size());
+		Files.write(resultsFile(), Arrays.asList(battle(0).get(0), "abc." + GAME + ".Alpha 1.0,600,300,20",
+				"Bravo 2.0,400,200,15"));
+
+		upload(defaultProperties());
+
+		Assertions.assertEquals(1, bodies.get(0).size());
+		Assertions.assertTrue(bodies.get(0).get(0).contains("&fname=abc." + GAME + ".Alpha 1.0&"), bodies.get(0).get(0));
+	}
+
+	@Test
+	public void anAnswerOfOneResultCanStartWithASpace() throws IOException {
+		batchAnswer = null;
+		singleAnswer = line -> " OK. Alpha vs Bravo received";
+		writeResults(1);
+
+		upload(defaultProperties());
+
+		Assertions.assertFalse(Files.exists(resultsFile()), "the result was uploaded");
+	}
+
+	@Test
 	public void theNextBatchIsSentAfterTheServerTookTheResultsOfAFailedBatch() throws IOException {
 		// The first batch is too much for the server, but not the second
 		batchAnswer = lines -> {
@@ -411,11 +457,16 @@ public class ResultsUploadTest {
 	@Test
 	public void aBattleOnlyForACompetitionByCodeSizeIsKeptWhenACodeSizeIsUnknown() throws IOException {
 		batchAnswer = lines -> allOk(lines.size());
-		List<String> micro = Arrays.asList(GAME + ",35,800x600,tester,1000000,MICRO", "Alpha 1.0,600,300,20",
-				"Unknown 1.0,400,200,15");
-		List<String> lines = new ArrayList<String>(micro);
-		lines.addAll(micro);
-		Files.write(resultsFile(), lines);
+		List<String> robots = Arrays.asList("Alpha 1.0,600,300,20", "Unknown 1.0,400,200,15");
+		List<String> lines = new ArrayList<String>();
+		for (int i = 0; i < 2; i++) {
+			lines.add(GAME + ",35,800x600,tester," + (System.currentTimeMillis() - i) + ",MICRO");
+			lines.addAll(robots);
+		}
+		List<String> withOld = new ArrayList<String>(lines);
+		withOld.add(GAME + ",35,800x600,tester,1000000,MICRO"); // too old for the server, so it is discarded
+		withOld.addAll(robots);
+		Files.write(resultsFile(), withOld);
 
 		String output = outputOf(withRelatedCompetitions(defaultProperties()));
 

@@ -47,6 +47,9 @@ public class ResultsUpload {
 	 */
 	static final int MIN_BATCH_READ_TIMEOUT = 60000;
 
+	/** The server refuses battles older than 24 hours, in milliseconds. */
+	private static final long MAX_AGE = 24 * 60 * 60 * 1000L;
+
 	private static final String SINGLE_UPLOAD_PATH = "/UploadedResults";
 
 	/** The answer for the n-th result in a batch, e.g. "2: OK. Bot1 vs Bot2 added to queue". */
@@ -118,7 +121,7 @@ public class ResultsUpload {
 			String record;
 
 			while ((record = br.readLine()) != null) {
-				if (record.indexOf(game) != -1) {
+				if (record.startsWith(game + ",")) {
 					if (status != 2) {
 						printDamaged(match + (status == 1 ? " " + bot1 : ""));
 					}
@@ -248,8 +251,13 @@ public class ResultsUpload {
 
 				if (!firstKnown || !secondKnown) {
 					if (!general) {
-						// The battle is only for the competitions by code size, so keep it until the code size is known
-						kept.add(i);
+						// The battle is only for the competitions by code size, so keep it in case the code size gets known
+						if (isTooOld(header[4], System.currentTimeMillis())) {
+							System.out.println("Discarding a battle older than 24 hours: " + results.get(i * 3) + " "
+									+ results.get(i * 3 + 1) + " " + results.get(i * 3 + 2));
+						} else {
+							kept.add(i);
+						}
 					}
 					continue;
 				}
@@ -456,6 +464,7 @@ public class ResultsUpload {
 
 				if (status != HttpURLConnection.HTTP_OK) {
 					System.out.println("The server answered the batch upload with HTTP status " + status);
+					((HttpURLConnection) conn).disconnect(); // the answer is not read
 
 					if (isNotHandled(status)) {
 						return BatchResult.NOT_HANDLED;
@@ -570,6 +579,15 @@ public class ResultsUpload {
 		return header.split(",").length >= 5 && first.split(",").length >= 4 && second.split(",").length >= 4;
 	}
 
+	/** Returns whether the server refuses a battle for its age, given its time in the results file. */
+	static boolean isTooOld(String time, long now) {
+		try {
+			return now - Long.parseLong(time) > MAX_AGE;
+		} catch (NumberFormatException e) {
+			return true; // the server cannot read it either
+		}
+	}
+
 	private static void printDamaged(String lines) {
 		System.out.println("Skipping a damaged battle in the results file: " + lines);
 	}
@@ -648,7 +666,7 @@ public class ResultsUpload {
 			while ((line = bufferedReader.readLine()) != null) {
 				if (isPriorityBattle(line)) {
 					savePriorityBattle(line, prioritybattles);
-				} else if (line.startsWith("OK")) {
+				} else if (line.trim().startsWith("OK")) {
 					ok = true;
 					System.out.println(line);
 				} else if (line.indexOf("<") != -1 && line.indexOf(">") != -1) {
