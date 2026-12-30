@@ -1,6 +1,6 @@
 # Known quirks
 
-This page lists odd behavior in Robocode that we know about and have not changed. Robots may have been built around it, and most of them will never be compiled again, so a change can affect how they fight and how they rank.
+This page lists odd behavior in Robocode that we know about and have left as it is on purpose. Robots may have been built around it, and most of them will never be compiled again. A change can affect how they fight, and with that their ranking in [LiteRumble](https://rumble.robowiki.net/), where new results are compared with results from earlier versions.
 
 Bugs that no robot can depend on do not belong here. Please [report them](https://github.com/robo-code/robocode/issues), so they can be fixed. If you know of another quirk, or think that one of these should be changed, open an issue about it.
 
