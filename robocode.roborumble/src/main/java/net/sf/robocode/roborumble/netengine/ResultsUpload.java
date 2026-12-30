@@ -17,6 +17,7 @@ import java.net.URL;
 import java.net.URLConnection;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Properties;
 import java.util.Vector;
@@ -122,9 +123,14 @@ public class ResultsUpload {
 					status = 1;
 				} else if (status == 1) {
 					bot2 = record;
-					results.add(match);
-					results.add(bot1);
-					results.add(bot2);
+					if (isComplete(match, bot1, bot2)) {
+						results.add(match);
+						results.add(bot1);
+						results.add(bot2);
+					} else {
+						System.out.println("Skipping a damaged battle in the results file: " + match + " " + bot1 + " "
+								+ bot2);
+					}
 				}
 			}
 		} catch (IOException e) {
@@ -215,6 +221,8 @@ public class ResultsUpload {
 			}
 
 			if (sizesfile.length() != 0) { // upload also related competitions
+				printUnknownCodeSizes(first[0], second[0]);
+
 				if (minibots.length() != 0 && !matchtype.equals("NANO") && !matchtype.equals("MICRO")
 						&& size.checkCompetitorsForSize(first[0], second[0], 1500)) {
 					uploads.add(new Upload(minibots, "game=" + minibots + commonData, i));
@@ -240,6 +248,8 @@ public class ResultsUpload {
 				outtxt.println(results.get(i * 3 + 1));
 				outtxt.println(results.get(i * 3 + 2));
 				errorsfound = true;
+				System.out.println("Unable to upload results to " + upload.game + ": " + results.get(i * 3) + " "
+						+ results.get(i * 3 + 1) + " " + results.get(i * 3 + 2));
 			}
 		}
 
@@ -300,53 +310,86 @@ public class ResultsUpload {
 		return headerLine + (header.length < 6 ? ",GENERAL" : "") + "," + RETRY + "=" + game;
 	}
 
+	/** What became of a batch upload. */
+	enum BatchResult {
+		/** The server answered the results, and the ones it did not take are marked as failed. */
+		HANDLED,
+		/** The server did not handle the batch, e.g. as it has no batch upload. */
+		NOT_HANDLED,
+		/** A temporary error, e.g. 500 or a timeout, where the results that were not answered are marked as failed. */
+		FAILED
+	}
+
 	/**
 	 * Uploads the results in batches if the server can take them, or else one at a time, and marks the uploads
-	 * that failed.
+	 * that failed. After a temporary error of a batch upload, the first result it did not take is uploaded on its own.
+	 * If the server takes it, the rest are uploaded one at a time, and if not, the rest are kept for the next upload.
 	 */
 	private void send(List<Upload> uploads, Vector<String> results, PrintStream battlesnum,
 			PrintStream prioritybattles) {
-		int next = 0;
+		List<Upload> single = uploads;
 		String batchUrl = batchResultsUrl(resultsurl);
 
 		if (batchUrl != null) {
-			while (next < uploads.size()) {
+			for (int next = 0; next < uploads.size(); next += MAX_BATCH_SIZE) {
 				List<Upload> batch = uploads.subList(next, Math.min(next + MAX_BATCH_SIZE, uploads.size()));
+				List<Upload> rest = uploads.subList(next + batch.size(), uploads.size());
+				BatchResult result = sendBatch(batchUrl, batch, results, prioritybattles);
 
-				if (!sendBatch(batchUrl, batch, results, prioritybattles)) {
+				if (result == BatchResult.NOT_HANDLED) {
 					System.out.println("The server cannot take several results at once. Uploading them one at a time.");
+					single = uploads.subList(next, uploads.size());
 					break;
 				}
-				next += batch.size();
+				single = Collections.emptyList();
+
+				if (result == BatchResult.FAILED) {
+					single = new ArrayList<Upload>();
+					for (Upload upload : batch) {
+						if (upload.failed) {
+							single.add(upload);
+						}
+					}
+					single.addAll(rest);
+					if (single.isEmpty()) {
+						continue;
+					}
+					Upload first = single.get(0);
+
+					first.failed = !senddata(first.game, first.data, results, first.battle, battlesnum, prioritybattles);
+					if (first.failed) {
+						System.out.println("The server cannot take the results now. Keeping them for the next upload.");
+						for (Upload upload : single) {
+							upload.failed = true;
+						}
+						return;
+					}
+					System.out.println("The server took a result on its own. Uploading the rest one at a time.");
+					single = single.subList(1, single.size());
+					break;
+				}
 			}
 		}
-		for (; next < uploads.size(); next++) {
-			Upload upload = uploads.get(next);
-
-			if (!senddata(upload.game, upload.data, results, upload.battle, battlesnum, prioritybattles)) {
-				upload.failed = true;
-				printUnableToUpload(results, upload.battle);
-			}
+		for (Upload upload : single) {
+			upload.failed = !senddata(upload.game, upload.data, results, upload.battle, battlesnum, prioritybattles);
 		}
 	}
 
 	/**
-	 * Uploads several results in one request, one result per line.
-	 *
-	 * @return false if the server did not handle the batch, e.g. as it has no batch upload, so the results must be
-	 * uploaded one at a time; true otherwise, where the results that were not uploaded are marked as failed, e.g.
-	 * on a temporary error of the server.
+	 * Uploads several results in one request, one result per line, and marks the results that were not uploaded as
+	 * failed, unless the server did not handle the batch.
 	 */
-	private boolean sendBatch(String batchUrl, List<Upload> batch, Vector<String> results,
+	private BatchResult sendBatch(String batchUrl, List<Upload> batch, Vector<String> results,
 			PrintStream prioritybattles) {
 		boolean[] uploaded = new boolean[batch.size()];
+		BatchResult result = BatchResult.HANDLED;
 		BufferedReader reader = null;
 
 		try {
 			System.out.println("Uploading " + batch.size() + " results to " + batchUrl + " as " + user);
 			URLConnection conn = FileTransfer.openOutputURLConnection(new URL(batchUrl));
 
-			conn.setReadTimeout(Math.max(conn.getReadTimeout(), MIN_BATCH_READ_TIMEOUT));
+			conn.setReadTimeout(batchReadTimeout(conn.getReadTimeout()));
 
 			if (conn instanceof HttpURLConnection) {
 				// A redirect means that the server does not have the batch upload at this URL
@@ -370,38 +413,43 @@ public class ResultsUpload {
 					System.out.println("The server answered the batch upload with HTTP status " + status);
 
 					if (isNotHandled(status)) {
-						return false;
+						return BatchResult.NOT_HANDLED;
 					}
+					result = BatchResult.FAILED;
 				}
 			}
 
-			reader = new BufferedReader(new InputStreamReader(FileTransfer.getInputStream(conn), StandardCharsets.UTF_8));
-			String line;
-			boolean answered = false;
+			if (result == BatchResult.HANDLED) {
+				reader = new BufferedReader(new InputStreamReader(FileTransfer.getInputStream(conn), StandardCharsets.UTF_8));
+				String line;
+				boolean answered = false;
 
-			while ((line = reader.readLine()) != null) {
-				Matcher answer = BATCH_ANSWER.matcher(line);
+				while ((line = reader.readLine()) != null) {
+					Matcher answer = BATCH_ANSWER.matcher(line);
 
-				if (answer.matches()) {
-					int n = Integer.parseInt(answer.group(1));
+					if (answer.matches()) {
+						int n = Integer.parseInt(answer.group(1));
 
-					answered = true;
-					if (n >= 1 && n <= batch.size() && answer.group(2).startsWith("OK")) {
-						uploaded[n - 1] = true;
+						answered = true;
+						// An answer starting with OK, e.g. a full queue or a repeated result, means: do not send it again
+						if (n >= 1 && n <= batch.size() && answer.group(2).startsWith("OK")) {
+							uploaded[n - 1] = true;
+						}
+						System.out.println(line);
+					} else if (isPriorityBattle(line)) {
+						savePriorityBattle(line, prioritybattles);
+					} else {
+						System.out.println(line);
 					}
-					System.out.println(line);
-				} else if (isPriorityBattle(line)) {
-					savePriorityBattle(line, prioritybattles);
-				} else {
-					System.out.println(line);
 				}
-			}
-			if (!answered) {
-				// The server took the request, but did not answer the results, so it has no batch upload
-				return false;
+				if (!answered) {
+					// The server took the request, but did not answer the results, so it has no batch upload
+					return BatchResult.NOT_HANDLED;
+				}
 			}
 		} catch (IOException e) {
 			System.out.println(e);
+			result = BatchResult.FAILED;
 		} finally {
 			if (reader != null) {
 				try {
@@ -413,10 +461,17 @@ public class ResultsUpload {
 		for (int i = 0; i < batch.size(); i++) {
 			if (!uploaded[i]) {
 				batch.get(i).failed = true;
-				printUnableToUpload(results, batch.get(i).battle);
 			}
 		}
-		return true;
+		return result;
+	}
+
+	/**
+	 * Returns the read timeout of a batch upload, which is at least {@link #MIN_BATCH_READ_TIMEOUT}, given the read
+	 * timeout of the connection. A read timeout of 0 means no timeout, and is kept.
+	 */
+	static int batchReadTimeout(int readTimeout) {
+		return readTimeout == 0 ? 0 : Math.max(readTimeout, MIN_BATCH_READ_TIMEOUT);
 	}
 
 	/**
@@ -434,11 +489,6 @@ public class ResultsUpload {
 	/** Returns whether a line of an answer is a battle the server wants run, e.g. "[Bot1_1.0,Bot2_2.0]". */
 	static boolean isPriorityBattle(String line) {
 		return line.startsWith("[") && line.endsWith("]");
-	}
-
-	private static void printUnableToUpload(Vector<String> results, int battle) {
-		System.out.println("Unable to upload results " + results.get(battle * 3) + " " + results.get(battle * 3 + 1)
-				+ " " + results.get(battle * 3 + 2));
 	}
 
 	/** Saves a battle the server wants run, given as "[Bot1_1.0,Bot2_2.0]". */
@@ -465,6 +515,27 @@ public class ResultsUpload {
 		return separator < 0
 				? nameAndVersion
 				: nameAndVersion.substring(0, separator) + " " + nameAndVersion.substring(separator + 1);
+	}
+
+	/**
+	 * Returns whether a battle in the results file has all the fields an upload needs: the header has the game, rounds,
+	 * field size, user and time, and each robot line has the name, score, bullet damage and survival.
+	 */
+	static boolean isComplete(String header, String first, String second) {
+		return header.split(",").length >= 5 && first.split(",").length >= 4 && second.split(",").length >= 4;
+	}
+
+	/**
+	 * Tells which robots of a battle have an unknown code size, e.g. as the JAR file is missing, as the battle is then
+	 * not uploaded to the related competitions, e.g. the MiniRumble.
+	 */
+	private void printUnknownCodeSizes(String bot1, String bot2) {
+		for (String bot : new String[] {bot1, bot2}) {
+			if (size.checkCompetitorForSize(bot, Long.MAX_VALUE) == null) {
+				System.out.println("The code size of " + bot + " is unknown, so the battle " + bot1 + " vs " + bot2
+						+ " is not uploaded to the competitions by code size.");
+			}
+		}
 	}
 
 	/**

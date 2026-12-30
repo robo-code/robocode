@@ -4,12 +4,13 @@
 
 - Running Robocode with `-nodisplay` or `-tps` could save the TPS from the command line in the settings, e.g. the first time after installing it, so the next start with the GUI ran battles at that TPS, e.g. the maximum with `-nodisplay`. The TPS from the command line now only applies to that run.
 - The RoboRumble client stopped uploading the results when the server asked for a battle with a robot without a version.
-- The RoboRumble client stopped with an error when it uploaded the results of a robot whose code size was unknown, e.g. as its JAR file was missing, and the related competitions like the MiniRumble were used. Such a battle is now only uploaded to the general competition.
+- The RoboRumble client stopped with an error when it uploaded the results of a robot whose code size was unknown, e.g. as its JAR file was missing, and the related competitions like the MiniRumble were used. A general battle with such a robot is now only uploaded to the general competition, and the client tells which robot has an unknown code size.
+- A damaged battle in the results file of the RoboRumble client stopped the upload of all results. It is now skipped, and the client tells which battle it skipped.
 - When the RoboRumble client could not upload a result to one of the related competitions, e.g. the MicroRumble, it uploaded the battle again to all of them, so the others counted it twice. It is now only uploaded again to the competitions that did not take it.
 
 ### Changes
 
-- The RoboRumble client uploads up to 100 results in one request to LiteRumble, instead of one request for each result. This needs fewer connections to the server, which matters most for the MeleeRumble, where a battle gives many results. With a server that cannot take several results at once, the client uploads them one at a time as before.
+- The RoboRumble client uploads up to 100 results in one request to LiteRumble, instead of one request for each result. This needs fewer connections to the server, which matters most for the MeleeRumble, where a battle gives many results. With a server that cannot take several results at once, the client uploads them one at a time as before. The client waits at least one minute for the answer to such an upload, also when `connection.read.timeout` in `roborumble.properties` is shorter.
 
 ## Version 1.14.0 (30-Dec-2026)
 

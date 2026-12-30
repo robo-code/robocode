@@ -138,10 +138,13 @@ public class ResultsUploadTest {
 		batchAnswer = lines -> {
 			throw new IllegalStateException("the server failed");
 		};
+		singleAnswer = line -> "ERROR. Try again later";
 		writeResults(2);
 
 		upload(defaultProperties());
 
+		// HttpURLConnection may send the batch again by itself when the connection is reset
+		Assertions.assertEquals(1, Collections.frequency(paths, "/UploadedResults"), paths.toString());
 		Assertions.assertEquals(kept(0, 1), Files.readAllLines(resultsFile()));
 	}
 
@@ -271,14 +274,64 @@ public class ResultsUploadTest {
 		for (int status : new int[] {408, 429, 500, 503}) {
 			batchStatus = status;
 			batchAnswer = lines -> "Try again later";
+			singleAnswer = line -> "ERROR. Try again later";
 			paths.clear();
 			writeResults(2);
 
 			upload(defaultProperties());
 
-			Assertions.assertEquals(Collections.singletonList("/UploadedResultsBatch"), paths, "HTTP status " + status);
+			Assertions.assertEquals(Arrays.asList("/UploadedResultsBatch", "/UploadedResults"), paths,
+					"HTTP status " + status);
 			Assertions.assertEquals(kept(0, 1), Files.readAllLines(resultsFile()), "HTTP status " + status);
 		}
+	}
+
+	@Test
+	public void noMoreBatchesAreSentWhenTheServerCannotTakeAResultAfterATemporaryError() throws IOException {
+		batchStatus = 503;
+		batchAnswer = lines -> "Try again later";
+		singleAnswer = line -> "ERROR. Try again later";
+		writeResults(ResultsUpload.MAX_BATCH_SIZE + 2);
+
+		upload(defaultProperties());
+
+		Assertions.assertEquals(Arrays.asList("/UploadedResultsBatch", "/UploadedResults"), paths);
+		Assertions.assertEquals(ResultsUpload.MAX_BATCH_SIZE + 2, Files.readAllLines(resultsFile()).size() / 3);
+	}
+
+	@Test
+	public void theResultsAreUploadedOneAtATimeWhenTheServerTakesOneAfterATemporaryError() throws IOException {
+		batchStatus = 503;
+		batchAnswer = lines -> "Try again later";
+		writeResults(3);
+
+		upload(defaultProperties());
+
+		Assertions.assertEquals(Arrays.asList("/UploadedResultsBatch", "/UploadedResults", "/UploadedResults",
+				"/UploadedResults"), paths);
+		Assertions.assertFalse(Files.exists(resultsFile()), "all results were uploaded");
+	}
+
+	@Test
+	public void theReadTimeoutOfABatchIsAtLeastAMinute() {
+		Assertions.assertEquals(ResultsUpload.MIN_BATCH_READ_TIMEOUT, ResultsUpload.batchReadTimeout(10000));
+		Assertions.assertEquals(120000, ResultsUpload.batchReadTimeout(120000));
+		Assertions.assertEquals(0, ResultsUpload.batchReadTimeout(0), "no timeout is kept");
+	}
+
+	@Test
+	public void aDamagedBattleIsSkipped() throws IOException {
+		batchAnswer = lines -> allOk(lines.size());
+		List<String> lines = new ArrayList<String>(battle(0));
+		lines.addAll(Arrays.asList(GAME + ",35,800x600", "Alpha 1.0,600", "Bravo 2.0,400,200,15"));
+		lines.addAll(battle(2));
+		Files.write(resultsFile(), lines);
+
+		upload(defaultProperties());
+
+		Assertions.assertEquals(2, bodies.get(0).size());
+		Assertions.assertTrue(bodies.get(0).get(1).contains("&time=1000002&"), bodies.get(0).get(1));
+		Assertions.assertFalse(Files.exists(resultsFile()), "the other battles were uploaded");
 	}
 
 	@Test
@@ -308,8 +361,16 @@ public class ResultsUploadTest {
 		Files.write(resultsFile(), Arrays.asList(GAME + ",35,800x600,tester,1000000,GENERAL", "Alpha 1.0,600,300,20",
 				"Unknown 1.0,400,200,15"));
 
-		upload(withRelatedCompetitions(defaultProperties()));
+		PrintStream stdout = System.out;
+		ByteArrayOutputStream output = new ByteArrayOutputStream();
+		System.setOut(new PrintStream(output, true));
+		try {
+			upload(withRelatedCompetitions(defaultProperties()));
+		} finally {
+			System.setOut(stdout);
+		}
 
+		Assertions.assertTrue(output.toString().contains("The code size of Unknown 1.0 is unknown"), output.toString());
 		Assertions.assertEquals(1, bodies.get(0).size());
 		Assertions.assertTrue(bodies.get(0).get(0).startsWith("game=" + GAME + "&"), bodies.get(0).get(0));
 		Assertions.assertFalse(Files.exists(resultsFile()), "the battle was uploaded");
