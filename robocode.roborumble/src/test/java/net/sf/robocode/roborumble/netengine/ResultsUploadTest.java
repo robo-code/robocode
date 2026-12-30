@@ -20,6 +20,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.io.PrintStream;
+import java.lang.reflect.Field;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -52,6 +53,9 @@ public class ResultsUploadTest {
 	/** The HTTP status of a batch upload, when the server has it. */
 	private int batchStatus = 200;
 
+	/** Where a batch upload is redirected to, or null. */
+	private String batchLocation;
+
 	/** Answers an upload of one result, given its line. */
 	private Function<String, String> singleAnswer = line -> "OK. Alpha vs Bravo added to queue in 3ms";
 
@@ -60,6 +64,9 @@ public class ResultsUploadTest {
 		server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
 		server.createContext("/UploadedResultsBatch", exchange -> {
 			List<String> lines = record(exchange);
+			if (batchLocation != null) {
+				exchange.getResponseHeaders().set("Location", batchLocation);
+			}
 			if (batchAnswer == null) {
 				answer(exchange, 404, "Not Found");
 			} else {
@@ -69,6 +76,10 @@ public class ResultsUploadTest {
 		server.createContext("/UploadedResults", exchange -> {
 			List<String> lines = record(exchange);
 			answer(exchange, 200, singleAnswer.apply(lines.get(0)));
+		});
+		server.createContext("/Moved", exchange -> {
+			record(exchange);
+			answer(exchange, 200, allOk(2));
 		});
 		server.start();
 	}
@@ -143,8 +154,8 @@ public class ResultsUploadTest {
 
 		upload(defaultProperties());
 
-		// HttpURLConnection may send the batch again by itself when the connection is reset
-		Assertions.assertEquals(1, Collections.frequency(paths, "/UploadedResults"), paths.toString());
+		// HttpURLConnection must not send the batch again by itself when the connection is closed
+		Assertions.assertEquals(Arrays.asList("/UploadedResultsBatch", "/UploadedResults"), paths);
 		Assertions.assertEquals(kept(0, 1), Files.readAllLines(resultsFile()));
 	}
 
@@ -247,6 +258,7 @@ public class ResultsUploadTest {
 		for (int status : new int[] {301, 302, 400, 403, 405, 410, 413, 501}) {
 			batchStatus = status;
 			batchAnswer = lines -> "Not here";
+			batchLocation = status < 400 ? url("/Moved") : null;
 			paths.clear();
 			writeResults(2);
 
@@ -313,6 +325,51 @@ public class ResultsUploadTest {
 	}
 
 	@Test
+	public void theNextBatchIsSentAfterTheServerTookTheResultsOfAFailedBatch() throws IOException {
+		// The first batch is too much for the server, but not the second
+		batchAnswer = lines -> {
+			if (lines.size() == ResultsUpload.MAX_BATCH_SIZE) {
+				throw new IllegalStateException("the server failed");
+			}
+			return allOk(lines.size());
+		};
+		writeResults(ResultsUpload.MAX_BATCH_SIZE + 2);
+
+		upload(defaultProperties());
+
+		Assertions.assertEquals(ResultsUpload.MAX_BATCH_SIZE, Collections.frequency(paths, "/UploadedResults"));
+		Assertions.assertEquals("/UploadedResultsBatch", paths.get(paths.size() - 1));
+		Assertions.assertEquals(2, bodies.get(bodies.size() - 1).size());
+		Assertions.assertFalse(Files.exists(resultsFile()), "all results were uploaded");
+	}
+
+	@Test
+	public void aBatchWaitsLongerThanTheReadTimeoutOfTheConnection() throws Exception {
+		batchAnswer = lines -> {
+			try {
+				Thread.sleep(1000);
+			} catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+			}
+			return allOk(lines.size());
+		};
+		writeResults(2);
+
+		Field readTimeout = FileTransfer.class.getDeclaredField("readTimeout");
+		readTimeout.setAccessible(true);
+		int before = readTimeout.getInt(null);
+		readTimeout.setInt(null, 100);
+		try {
+			upload(defaultProperties());
+		} finally {
+			readTimeout.setInt(null, before);
+		}
+
+		Assertions.assertEquals(Collections.singletonList("/UploadedResultsBatch"), paths);
+		Assertions.assertFalse(Files.exists(resultsFile()), "all results were uploaded");
+	}
+
+	@Test
 	public void theReadTimeoutOfABatchIsAtLeastAMinute() {
 		Assertions.assertEquals(ResultsUpload.MIN_BATCH_READ_TIMEOUT, ResultsUpload.batchReadTimeout(10000));
 		Assertions.assertEquals(120000, ResultsUpload.batchReadTimeout(120000));
@@ -332,6 +389,52 @@ public class ResultsUploadTest {
 		Assertions.assertEquals(2, bodies.get(0).size());
 		Assertions.assertTrue(bodies.get(0).get(1).contains("&time=1000002&"), bodies.get(0).get(1));
 		Assertions.assertFalse(Files.exists(resultsFile()), "the other battles were uploaded");
+	}
+
+	@Test
+	public void theRobotsAfterADamagedHeaderAreNotUploadedWithTheBattleBefore() throws IOException {
+		batchAnswer = lines -> allOk(lines.size());
+		List<String> lines = new ArrayList<String>(battle(0));
+		lines.addAll(Arrays.asList("robor", "Charlie 1.0,600,300,20", "Delta 2.0,400,200,15"));
+		lines.addAll(Arrays.asList(battle(1).get(0), "Charlie 1.0,600,300,20")); // the second robot is missing
+		lines.addAll(battle(2));
+		Files.write(resultsFile(), lines);
+
+		upload(defaultProperties());
+
+		Assertions.assertEquals(2, bodies.get(0).size(), bodies.get(0).toString());
+		Assertions.assertTrue(bodies.get(0).get(0).contains("&time=1000000&"), bodies.get(0).get(0));
+		Assertions.assertTrue(bodies.get(0).get(1).contains("&time=1000002&"), bodies.get(0).get(1));
+		Assertions.assertFalse(bodies.get(0).toString().contains("Charlie"), bodies.get(0).toString());
+	}
+
+	@Test
+	public void aBattleOnlyForACompetitionByCodeSizeIsKeptWhenACodeSizeIsUnknown() throws IOException {
+		batchAnswer = lines -> allOk(lines.size());
+		List<String> micro = Arrays.asList(GAME + ",35,800x600,tester,1000000,MICRO", "Alpha 1.0,600,300,20",
+				"Unknown 1.0,400,200,15");
+		List<String> lines = new ArrayList<String>(micro);
+		lines.addAll(micro);
+		Files.write(resultsFile(), lines);
+
+		String output = outputOf(withRelatedCompetitions(defaultProperties()));
+
+		Assertions.assertEquals(Collections.emptyList(), paths);
+		Assertions.assertEquals(lines, Files.readAllLines(resultsFile()));
+		Assertions.assertEquals(output.indexOf("The code size of"), output.lastIndexOf("The code size of"),
+				"a robot is only named once: " + output);
+	}
+
+	@Test
+	public void anUnknownCodeSizeIsNotToldWithoutCompetitionsByCodeSize() throws IOException {
+		batchAnswer = lines -> allOk(lines.size());
+		writeResults(1);
+		Properties properties = withRelatedCompetitions(defaultProperties());
+		properties.remove("MINIBOTS");
+		properties.remove("MICROBOTS");
+		Files.write(dir.resolve("codesize.txt"), Collections.<String>emptyList());
+
+		Assertions.assertFalse(outputOf(properties).contains("The code size of"));
 	}
 
 	@Test
@@ -361,16 +464,9 @@ public class ResultsUploadTest {
 		Files.write(resultsFile(), Arrays.asList(GAME + ",35,800x600,tester,1000000,GENERAL", "Alpha 1.0,600,300,20",
 				"Unknown 1.0,400,200,15"));
 
-		PrintStream stdout = System.out;
-		ByteArrayOutputStream output = new ByteArrayOutputStream();
-		System.setOut(new PrintStream(output, true));
-		try {
-			upload(withRelatedCompetitions(defaultProperties()));
-		} finally {
-			System.setOut(stdout);
-		}
+		String output = outputOf(withRelatedCompetitions(defaultProperties()));
 
-		Assertions.assertTrue(output.toString().contains("The code size of Unknown 1.0 is unknown"), output.toString());
+		Assertions.assertTrue(output.contains("The code size of Unknown 1.0 is unknown"), output);
 		Assertions.assertEquals(1, bodies.get(0).size());
 		Assertions.assertTrue(bodies.get(0).get(0).startsWith("game=" + GAME + "&"), bodies.get(0).get(0));
 		Assertions.assertFalse(Files.exists(resultsFile()), "the battle was uploaded");
@@ -390,7 +486,8 @@ public class ResultsUploadTest {
 	@Test
 	public void aResultRefusedInAnUploadOfOneResultIsKept() throws IOException {
 		batchAnswer = null;
-		singleAnswer = line -> line.contains("&time=1000001&") ? "ERROR. Try again later" : "OK. Added to queue";
+		singleAnswer = line -> line.contains("&time=1000001&") ? "ERROR. OKBot vs Bravo could not be added"
+				: "OK. Added to queue";
 		writeResults(3);
 
 		upload(defaultProperties());
@@ -424,6 +521,19 @@ public class ResultsUploadTest {
 
 	private void upload(Properties properties) {
 		new ResultsUpload(GAME, properties, "1.14.1").uploadResults();
+	}
+
+	/** Uploads the results, and returns what the client printed. */
+	private String outputOf(Properties properties) {
+		PrintStream stdout = System.out;
+		ByteArrayOutputStream output = new ByteArrayOutputStream();
+		System.setOut(new PrintStream(output, true));
+		try {
+			upload(properties);
+		} finally {
+			System.setOut(stdout);
+		}
+		return output.toString();
 	}
 
 	private Properties withRelatedCompetitions(Properties properties) throws IOException {
