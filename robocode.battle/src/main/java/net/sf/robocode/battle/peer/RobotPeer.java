@@ -1018,11 +1018,16 @@ public final class RobotPeer implements IRobotPeerBattle, IRobotPeer {
 		// dispatch messages
 		if (statics.isTeamRobot() && teamPeer != null) {
 			for (TeamMessage teamMessage : currentCommands.getTeamMessages()) {
+				// Skip messages that have already been dispatched, as the commands are used again when a robot misses a turn
+				if (teamMessage.isConsumed()) {
+					continue;
+				}
 				for (RobotPeer member : teamPeer) {
 					if (checkDispatchToMember(member, teamMessage.recipient)) {
 						member.addTeamMessage(teamMessage);
 					}
 				}
+				teamMessage.consume();
 			}
 		}
 		currentCommands = null;

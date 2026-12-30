@@ -10,6 +10,7 @@ We have run more tests of Robocode, including tests that compare it with Robocod
 
 - A robot could intermittently miss team messages, battle events, or bullet updates when its thread read its inbox while the battle thread was adding to it. Adding and reading now use the same lock for each inbox.
 - A robot with less than 0.1 energy could fire a bullet with the energy it had left, although the smallest bullet costs 0.1 energy. It can no longer fire, so `setFireBullet()` and `fireBullet()` return `null`, and it keeps its energy. A robot with at least 0.1 energy fires as before, also when it asks for more power than it has energy left. The tests with the Robocode API Bridge revealed this bug.
+- A team message was delivered again for each turn its sender missed after sending it, as the battle goes on with the last commands of a robot that is too slow. It is now delivered once. The tests with the Robocode API Bridge revealed this bug.
 - The Robot Editor was very slow with large source files, and with very large files the syntax highlighting stopped working. A file with 20,000 lines now opens right away.
 - "Replace All" in the Robot Editor failed or inserted the wrong text when the replacement text contained `$` or `\`. These characters are now only special when using regular expressions.
 - "Exit" in the File menu of the Robot Editor did not ask to save the changed files.

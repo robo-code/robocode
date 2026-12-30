@@ -1,0 +1,6 @@
+#Robocode robot team
+team.members=tested.robots.SlowMessageSender,tested.robots.SlowMessageSender
+team.author.name=
+robocode.version=unknown
+uuid=5c1d7e42-93b8-4f6a-a0d7-61e84b2f9c35
+team.description=A team for testing messages from a robot that misses turns

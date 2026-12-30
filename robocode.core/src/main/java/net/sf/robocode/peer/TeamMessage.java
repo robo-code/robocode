@@ -32,6 +32,18 @@ public class TeamMessage implements Serializable {
 	public final String recipient;
 	public final byte[] message;
 
+	// Battle-side only: marks that this message has been dispatched, so it is not dispatched again when the battle goes
+	// on with the last commands of a robot that misses a turn. Not part of the wire format.
+	private transient boolean consumed;
+
+	public boolean isConsumed() {
+		return consumed;
+	}
+
+	public void consume() {
+		consumed = true;
+	}
+
 	static ISerializableHelper createHiddenSerializer() {
 		return new SerializableHelper();
 	}
