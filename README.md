@@ -28,6 +28,7 @@ Get started with Robocode today and unleash your inner programmer!
 - [Facebook group] is a community for enthusiasts of the Robocode programming game
 - [Robocode Application Developers] is for people that want to develop or experiment with the Robocode application
 - [Robocode Guide for building Robocode], if you want to build Robocode yourself
+- [Known quirks](known-quirks.md) lists odd behavior that is kept because robots may depend on it
 
 ## Next Generation: Robocode Tank Royale
 
