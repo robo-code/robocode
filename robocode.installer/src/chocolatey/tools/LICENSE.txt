@@ -1,4 +1,4 @@
-﻿
+
 From: https://robocode.sourceforge.io/license/epl-v10.html
 
 LICENSE

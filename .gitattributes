@@ -1,0 +1,12 @@
+# Text files are stored and checked out with LF. Windows batch files keep CRLF, as cmd.exe
+# can fail to find labels in files with LF only.
+* text=auto eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+*.png binary
+*.gif binary
+*.jpg binary
+*.ico binary
+*.wav binary
+*.jar binary
