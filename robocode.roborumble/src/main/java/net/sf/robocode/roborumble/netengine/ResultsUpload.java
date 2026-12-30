@@ -12,10 +12,16 @@ import net.sf.robocode.roborumble.battlesengine.CompetitionsSelector;
 import static net.sf.robocode.roborumble.util.PropertiesUtil.getProperties;
 
 import java.io.*;
+import java.net.HttpURLConnection;
 import java.net.URL;
 import java.net.URLConnection;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Properties;
 import java.util.Vector;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 
 /**
@@ -28,6 +34,14 @@ import java.util.Vector;
  * @author Robert D. Maupin (contributor)
  */
 public class ResultsUpload {
+
+	/** The most results the server takes in one batch upload. */
+	static final int MAX_BATCH_SIZE = 100;
+
+	private static final String SINGLE_UPLOAD_PATH = "/UploadedResults";
+
+	/** The answer for the n-th result in a batch, e.g. "2: OK. Bot1 vs Bot2 added to queue". */
+	private static final Pattern BATCH_ANSWER = Pattern.compile("^(\\d+): (.*)$");
 
 	private final String client;
 	private final String resultsfile;
@@ -152,6 +166,8 @@ public class ResultsUpload {
 
 		// Post the results
 
+		List<Upload> uploads = new ArrayList<Upload>();
+
 		for (int i = 0; i < results.size() / 3; i++) {
 
 			// Create the parameters String
@@ -175,34 +191,37 @@ public class ResultsUpload {
 					+ second[0] + "&sscore=" + second[1] + "&sbulletd=" + second[2] + "&ssurvival=" + second[3]
 					+ (hasSetting(header, "HIDENAMES=YES") ? "&hidenames=YES" : "");
 
-			String data = "game=" + game + commonData;
-
-			boolean errsaved = false;
-
 			if (matchtype.equals("GENERAL") || matchtype.equals("SERVER")) {
-				errsaved = senddata(game, data, outtxt, true, results, i, battlesnum, prioritybattles);
+				uploads.add(new Upload(game, "game=" + game + commonData, i));
 			}
 
 			if (sizesfile.length() != 0) { // upload also related competitions
 				if (minibots.length() != 0 && !matchtype.equals("NANO") && !matchtype.equals("MICRO")
 						&& size.checkCompetitorsForSize(first[0], second[0], 1500)) {
-					data = "game=" + minibots + commonData;
-					errsaved = errsaved
-							| senddata(minibots, data, outtxt, !errsaved, results, i, battlesnum, prioritybattles);
+					uploads.add(new Upload(minibots, "game=" + minibots + commonData, i));
 				}
 				if (microbots.length() != 0 && !matchtype.equals("NANO")
 						&& size.checkCompetitorsForSize(first[0], second[0], 750)) {
-					data = "game=" + microbots + commonData;
-					errsaved = errsaved
-							| senddata(microbots, data, outtxt, !errsaved, results, i, battlesnum, prioritybattles);
+					uploads.add(new Upload(microbots, "game=" + microbots + commonData, i));
 				}
 				if (nanobots.length() != 0 && size.checkCompetitorsForSize(first[0], second[0], 250)) {
-					data = "game=" + nanobots + commonData;
-					errsaved = errsaved
-							| senddata(nanobots, data, outtxt, !errsaved, results, i, battlesnum, prioritybattles);
+					uploads.add(new Upload(nanobots, "game=" + nanobots + commonData, i));
 				}
 			}
-			errorsfound = errorsfound || errsaved;
+		}
+
+		// A battle that could not be uploaded to one of its competitions is saved once, to be uploaded again
+		boolean[] failed = new boolean[results.size() / 3];
+
+		send(uploads, failed, results, battlesnum, prioritybattles);
+
+		for (int i = 0; i < failed.length; i++) {
+			if (failed[i]) {
+				outtxt.println(results.get(i * 3));
+				outtxt.println(results.get(i * 3 + 1));
+				outtxt.println(results.get(i * 3 + 2));
+				errorsfound = true;
+			}
 		}
 
 		// close files
@@ -226,13 +245,161 @@ public class ResultsUpload {
 		}
 	}
 
-	private void saveError(PrintStream outtxt, String match, String bot1, String bot2, boolean saveonerror) {
-		if (saveonerror) {
-			outtxt.println(match);
-			outtxt.println(bot1);
-			outtxt.println(bot2);
+	/** A result to upload to one competition. */
+	static final class Upload {
+		final String game;
+		final String data;
+		/** The index of the battle in the results file. */
+		final int battle;
+
+		Upload(String game, String data, int battle) {
+			this.game = game;
+			this.data = data;
+			this.battle = battle;
 		}
-		System.out.println("Unable to upload results " + match + " " + bot1 + " " + bot2);
+	}
+
+	/**
+	 * Returns the URL for uploading several results in one request, which is the results URL with "Batch" added,
+	 * or null if the results URL is not one of a LiteRumble server.
+	 */
+	static String batchResultsUrl(String resultsUrl) {
+		return resultsUrl.endsWith(SINGLE_UPLOAD_PATH) ? resultsUrl + "Batch" : null;
+	}
+
+	/**
+	 * Uploads the results in batches if the server can take them, or else one at a time, and marks the battles
+	 * that could not be uploaded as failed.
+	 */
+	private void send(List<Upload> uploads, boolean[] failed, Vector<String> results, PrintStream battlesnum,
+			PrintStream prioritybattles) {
+		int next = 0;
+		String batchUrl = batchResultsUrl(resultsurl);
+
+		if (batchUrl != null) {
+			while (next < uploads.size()) {
+				List<Upload> batch = uploads.subList(next, Math.min(next + MAX_BATCH_SIZE, uploads.size()));
+
+				if (!sendBatch(batchUrl, batch, failed, results, prioritybattles)) {
+					System.out.println("The server cannot take several results at once. Uploading them one at a time.");
+					break;
+				}
+				next += batch.size();
+			}
+		}
+		for (; next < uploads.size(); next++) {
+			Upload upload = uploads.get(next);
+
+			if (!senddata(upload.game, upload.data, results, upload.battle, battlesnum, prioritybattles)) {
+				failed[upload.battle] = true;
+				printUnableToUpload(results, upload.battle);
+			}
+		}
+	}
+
+	/**
+	 * Uploads several results in one request, one result per line.
+	 *
+	 * @return false if the server has no batch upload, so the results must be uploaded one at a time; true otherwise,
+	 * where the results that were not uploaded are marked as failed.
+	 */
+	private boolean sendBatch(String batchUrl, List<Upload> batch, boolean[] failed, Vector<String> results,
+			PrintStream prioritybattles) {
+		boolean[] uploaded = new boolean[batch.size()];
+		BufferedReader reader = null;
+
+		try {
+			System.out.println("Uploading " + batch.size() + " results to " + batchUrl + " as " + user);
+			URLConnection conn = FileTransfer.openOutputURLConnection(new URL(batchUrl));
+
+			Writer writer = new OutputStreamWriter(FileTransfer.getOutputStream(conn), StandardCharsets.UTF_8);
+			try {
+				for (Upload upload : batch) {
+					writer.write(upload.data);
+					writer.write('\n');
+				}
+			} finally {
+				writer.close();
+			}
+
+			if (conn instanceof HttpURLConnection) {
+				int status = ((HttpURLConnection) conn).getResponseCode();
+
+				if (status == HttpURLConnection.HTTP_NOT_FOUND || status == HttpURLConnection.HTTP_BAD_METHOD) {
+					return false;
+				}
+				if (status != HttpURLConnection.HTTP_OK) {
+					System.out.println("The server answered the batch upload with HTTP status " + status);
+				}
+			}
+
+			reader = new BufferedReader(new InputStreamReader(FileTransfer.getInputStream(conn), StandardCharsets.UTF_8));
+			String line;
+
+			while ((line = reader.readLine()) != null) {
+				Matcher answer = BATCH_ANSWER.matcher(line);
+
+				if (answer.matches()) {
+					int n = Integer.parseInt(answer.group(1));
+
+					if (n >= 1 && n <= batch.size() && answer.group(2).contains("OK")) {
+						uploaded[n - 1] = true;
+					}
+					System.out.println(line);
+				} else if (line.startsWith("[") && line.endsWith("]")) {
+					savePriorityBattle(line, prioritybattles);
+				} else {
+					System.out.println(line);
+				}
+			}
+		} catch (IOException e) {
+			System.out.println(e);
+		} finally {
+			if (reader != null) {
+				try {
+					reader.close();
+				} catch (IOException ignored) {}
+			}
+		}
+
+		for (int i = 0; i < batch.size(); i++) {
+			if (!uploaded[i]) {
+				failed[batch.get(i).battle] = true;
+				printUnableToUpload(results, batch.get(i).battle);
+			}
+		}
+		return true;
+	}
+
+	private static void printUnableToUpload(Vector<String> results, int battle) {
+		System.out.println("Unable to upload results " + results.get(battle * 3) + " " + results.get(battle * 3 + 1)
+				+ " " + results.get(battle * 3 + 2));
+	}
+
+	/** Saves a battle the server wants run, given as "[Bot1_1.0,Bot2_2.0]". */
+	static void savePriorityBattle(String line, PrintStream prioritybattles) {
+		line = line.substring(1);
+		line = line.substring(0, line.length() - 1);
+		String[] items = line.split(",");
+
+		if (items.length < 2) {
+			System.out.println(line);
+			return;
+		}
+		String battle = robotName(items[0]) + "," + robotName(items[1]) + "," + "SERVER";
+
+		if (prioritybattles != null) {
+			prioritybattles.println(battle);
+		}
+	}
+
+	/** Returns the name and version of a robot, where the server puts '_' between them, e.g. "Bot_1.0". */
+	private static String robotName(String nameAndVersion) {
+		int separator = nameAndVersion.lastIndexOf('_');
+
+		return separator < 0
+				? nameAndVersion
+				: nameAndVersion.substring(0, separator) + " " + nameAndVersion.substring(separator + 1);
 	}
 
 	/**
@@ -248,8 +415,9 @@ public class ResultsUpload {
 		return false;
 	}
 
-	private boolean senddata(String game, String data, PrintStream outtxt, boolean saveonerror, Vector<String> results, int i, PrintStream battlesnum, PrintStream prioritybattles) {
-		boolean errorsfound = false;
+	/** Uploads one result, and returns whether the server took it. */
+	private boolean senddata(String game, String data, Vector<String> results, int i, PrintStream battlesnum, PrintStream prioritybattles) {
+		boolean ok = false;
 		OutputStream out = null;
 		OutputStreamWriter outputStreamWriter = null;
 		PrintWriter wr = null;
@@ -275,7 +443,6 @@ public class ResultsUpload {
 			bufferedReader = new BufferedReader(inputStreamReader);
 
 			String line;
-			boolean ok = false;
 
 			while ((line = bufferedReader.readLine()) != null) {
 				if (line.indexOf("OK") != -1) {
@@ -299,34 +466,14 @@ public class ResultsUpload {
 						battlesnum.println(game + "," + bot2 + "," + b[1]);
 					}
 				} else if (line.indexOf("[") != -1 && line.indexOf("]") != -1) {
-					line = line.substring(1);
-					line = line.substring(0, line.length() - 1);
-					String[] items = line.split(",");
-					String bot1 = items[0].substring(0, items[0].lastIndexOf("_")) + " "
-							+ items[0].substring(items[0].lastIndexOf("_") + 1);
-					String bot2 = items[1].substring(0, items[1].lastIndexOf("_")) + " "
-							+ items[1].substring(items[1].lastIndexOf("_") + 1);
-					String battle = bot1 + "," + bot2 + "," + "SERVER";
-
-					if (prioritybattles != null) {
-						prioritybattles.println(battle);
-					}
+					savePriorityBattle(line, prioritybattles);
 				} else {
 					System.out.println(line);
 				}
 			}
-			if (!ok) {
-				saveError(outtxt, results.get(i * 3), results.get(i * 3 + 1), results.get(i * 3 + 2), saveonerror);
-				if (saveonerror) {
-					errorsfound = true;
-				}
-			}
 		} catch (IOException e) {
 			System.out.println(e);
-			if (saveonerror) {
-				errorsfound = true;
-			}
-			saveError(outtxt, results.get(i * 3), results.get(i * 3 + 1), results.get(i * 3 + 2), saveonerror);
+			ok = false;
 		} finally {
 			if (wr != null) {
 				wr.close();
@@ -337,6 +484,6 @@ public class ResultsUpload {
 				} catch (IOException ignored) {}
 			}
 		}
-		return errorsfound;
+		return ok;
 	}
 }

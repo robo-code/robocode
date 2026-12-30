@@ -193,7 +193,10 @@ PRIORITYBATTLESFILE=./roborumble/temp/priorityTeams.txt
 #-------------------------------------------------------------------------------
 
 # RESULTSURL
-#           URL used for uploading the results to the server.
+#           URL used for uploading the results to the server. When the URL
+#           ends with /UploadedResults, as with LiteRumble, up to 100 results
+#           are uploaded at a time to the same URL with Batch added, e.g.
+#           /UploadedResultsBatch. A server without it gets one at a time.
 #
 # BATTLESNUMFILE
 #           File containing the number of battles fought by the robots, which is
