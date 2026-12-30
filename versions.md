@@ -1,5 +1,7 @@
 ## Version 1.14.0 (not released yet)
 
+Thanks go to [Nick Hofstede](https://github.com/nhofsted) for finding out that threads left running by some robots slow down the RoboRumble client, and for fixing it in #147 ❤️.
+
 The text component of the Robot Editor has been replaced with [RSyntaxTextArea](https://github.com/bobbylight/RSyntaxTextArea), an open source text component made for source code. Our own text component had its own code for syntax highlighting, line numbers and undo. It could not keep up with large source files, where opening a file and each key press could take seconds, and its bugs were hard to fix. RSyntaxTextArea is fast with large files, has features like code folding and bracket matching, is maintained by others, and also runs on Java 8. The editor themes, font sizes, keyboard shortcuts and robot templates work as before.
 
 We have run more tests of Robocode, including tests that compare it with Robocode Tank Royale through the [Robocode API Bridge](https://github.com/robocode-dev/robocode-api-bridge), which runs classic robots on Tank Royale. These tests revealed bugs in classic Robocode.

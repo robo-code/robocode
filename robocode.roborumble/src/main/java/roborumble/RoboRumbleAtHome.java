@@ -37,6 +37,9 @@ public class RoboRumbleAtHome {
     /** System property set by start scripts that start the client again when it ends with EXIT_STATUS_RESTART. */
     private static final String RESTARTABLE = "robocode.roborumble.restartable";
 
+    /** Number of battles after which to restart, when RESTART is not set. */
+    private static final int DEFAULT_RESTART = 20;
+
     public static void main(String[] args) {
 
         // Get the associated parameters file
@@ -89,7 +92,7 @@ public class RoboRumbleAtHome {
         // Number of battles after which to restart; 0 to never restart.
         // Without a start script that starts the client again, it must keep running.
         int restart = Boolean.getBoolean(RESTARTABLE)
-                ? Integer.parseInt(properties.getProperty("RESTART", "20").trim())
+                ? getRestart(properties)
                 : 0;
 
         int iterations = 0;
@@ -203,6 +206,22 @@ public class RoboRumbleAtHome {
 
         // With Java 5 this causes a IllegalThreadStateException, but not in Java 6
         // System.exit(0);
+    }
+
+    /**
+     * Returns the RESTART setting, or the default when it is missing, empty or not a number.
+     */
+    static int getRestart(Properties properties) {
+        String restart = properties.getProperty("RESTART", "").trim();
+        if (restart.isEmpty()) {
+            return DEFAULT_RESTART;
+        }
+        try {
+            return Integer.parseInt(restart);
+        } catch (NumberFormatException e) {
+            System.out.println("RESTART is not a number: \"" + restart + "\". Using " + DEFAULT_RESTART + ".");
+            return DEFAULT_RESTART;
+        }
     }
 
     private static String sanitizeFileName(String fileName) {
