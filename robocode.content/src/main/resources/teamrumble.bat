@@ -23,5 +23,9 @@ if not %ERRORLEVEL%==100 (
     -XX:+IgnoreUnrecognizedVMOptions ^
     "--add-opens=java.base/sun.net.www.protocol.jar=ALL-UNNAMED" ^
     "--add-opens=java.base/java.lang.reflect=ALL-UNNAMED" ^
+    -Drobocode.roborumble.restartable=true ^
     roborumble.RoboRumbleAtHome ./roborumble/teamrumble.txt
 )
+
+@rem TeamRumble ends with exit status 75 when it wants to be started again (see RESTART in teamrumble.txt)
+if %ERRORLEVEL%==75 "%~f0"

@@ -25,5 +25,9 @@ if not %ERRORLEVEL%==100 (
     "--add-opens=java.base/java.lang.reflect=ALL-UNNAMED" ^
     "--add-opens=java.desktop/javax.swing.text=ALL-UNNAMED" ^
     "--add-opens=java.desktop/sun.awt=ALL-UNNAMED" ^
+    -Drobocode.roborumble.restartable=true ^
     roborumble.RoboRumbleAtHome ./roborumble/roborumble.txt
 )
+
+@rem RoboRumble ends with exit status 75 when it wants to be started again (see RESTART in roborumble.txt)
+if %ERRORLEVEL%==75 "%~f0"
