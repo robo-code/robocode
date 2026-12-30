@@ -144,6 +144,11 @@ public class BulletPeer {
 
 		double dn = dy43 * dx21 - dx43 * dy21;
 
+		if (dn == 0) {
+			// The lines are parallel, so they have no single point of intersection, but overlap if they are on the same line
+			return boundingLine.intersectsLine(line);
+		}
+
 		double ua = (dx43 * dy13 - dy43 * dx13) / dn;
 		double ub = (dx21 * dy13 - dy21 * dx13) / dn;
 
