@@ -41,7 +41,13 @@ public class ResultsUpload {
 	private static final String SINGLE_UPLOAD_PATH = "/UploadedResults";
 
 	/** The answer for the n-th result in a batch, e.g. "2: OK. Bot1 vs Bot2 added to queue". */
-	private static final Pattern BATCH_ANSWER = Pattern.compile("^(\\d+): (.*)$");
+	private static final Pattern BATCH_ANSWER = Pattern.compile("^(\\d{1,9}): (.*)$");
+
+	/**
+	 * Setting in the header of a battle in the results file, which tells the one competition to upload it to again,
+	 * e.g. "RETRY=minirumble", when it could not be uploaded to that competition.
+	 */
+	static final String RETRY = "RETRY";
 
 	private final String client;
 	private final String resultsfile;
@@ -191,6 +197,13 @@ public class ResultsUpload {
 					+ second[0] + "&sscore=" + second[1] + "&sbulletd=" + second[2] + "&ssurvival=" + second[3]
 					+ (hasSetting(header, "HIDENAMES=YES") ? "&hidenames=YES" : "");
 
+			String retry = getSetting(header, RETRY);
+
+			if (retry != null) {
+				uploads.add(new Upload(retry, "game=" + retry + commonData, i));
+				continue;
+			}
+
 			if (matchtype.equals("GENERAL") || matchtype.equals("SERVER")) {
 				uploads.add(new Upload(game, "game=" + game + commonData, i));
 			}
@@ -210,14 +223,14 @@ public class ResultsUpload {
 			}
 		}
 
-		// A battle that could not be uploaded to one of its competitions is saved once, to be uploaded again
-		boolean[] failed = new boolean[results.size() / 3];
+		send(uploads, results, battlesnum, prioritybattles);
 
-		send(uploads, failed, results, battlesnum, prioritybattles);
+		// A battle is saved for each competition it could not be uploaded to, to be uploaded again only to that one
+		for (Upload upload : uploads) {
+			if (upload.failed) {
+				int i = upload.battle;
 
-		for (int i = 0; i < failed.length; i++) {
-			if (failed[i]) {
-				outtxt.println(results.get(i * 3));
+				outtxt.println(retryHeader(results.get(i * 3), upload.game));
 				outtxt.println(results.get(i * 3 + 1));
 				outtxt.println(results.get(i * 3 + 2));
 				errorsfound = true;
@@ -251,6 +264,7 @@ public class ResultsUpload {
 		final String data;
 		/** The index of the battle in the results file. */
 		final int battle;
+		boolean failed;
 
 		Upload(String game, String data, int battle) {
 			this.game = game;
@@ -268,10 +282,23 @@ public class ResultsUpload {
 	}
 
 	/**
-	 * Uploads the results in batches if the server can take them, or else one at a time, and marks the battles
-	 * that could not be uploaded as failed.
+	 * Returns the header of a battle in the results file with the competition to upload it to again. A header
+	 * from an earlier version of the client gets the match type first, as the settings come after it.
 	 */
-	private void send(List<Upload> uploads, boolean[] failed, Vector<String> results, PrintStream battlesnum,
+	static String retryHeader(String headerLine, String game) {
+		String[] header = headerLine.split(",");
+
+		if (getSetting(header, RETRY) != null) {
+			return headerLine;
+		}
+		return headerLine + (header.length < 6 ? ",GENERAL" : "") + "," + RETRY + "=" + game;
+	}
+
+	/**
+	 * Uploads the results in batches if the server can take them, or else one at a time, and marks the uploads
+	 * that failed.
+	 */
+	private void send(List<Upload> uploads, Vector<String> results, PrintStream battlesnum,
 			PrintStream prioritybattles) {
 		int next = 0;
 		String batchUrl = batchResultsUrl(resultsurl);
@@ -280,7 +307,7 @@ public class ResultsUpload {
 			while (next < uploads.size()) {
 				List<Upload> batch = uploads.subList(next, Math.min(next + MAX_BATCH_SIZE, uploads.size()));
 
-				if (!sendBatch(batchUrl, batch, failed, results, prioritybattles)) {
+				if (!sendBatch(batchUrl, batch, results, prioritybattles)) {
 					System.out.println("The server cannot take several results at once. Uploading them one at a time.");
 					break;
 				}
@@ -291,7 +318,7 @@ public class ResultsUpload {
 			Upload upload = uploads.get(next);
 
 			if (!senddata(upload.game, upload.data, results, upload.battle, battlesnum, prioritybattles)) {
-				failed[upload.battle] = true;
+				upload.failed = true;
 				printUnableToUpload(results, upload.battle);
 			}
 		}
@@ -300,10 +327,11 @@ public class ResultsUpload {
 	/**
 	 * Uploads several results in one request, one result per line.
 	 *
-	 * @return false if the server has no batch upload, so the results must be uploaded one at a time; true otherwise,
-	 * where the results that were not uploaded are marked as failed.
+	 * @return false if the server did not handle the batch, e.g. as it has no batch upload, so the results must be
+	 * uploaded one at a time; true otherwise, where the results that were not uploaded are marked as failed, e.g.
+	 * on a temporary error of the server.
 	 */
-	private boolean sendBatch(String batchUrl, List<Upload> batch, boolean[] failed, Vector<String> results,
+	private boolean sendBatch(String batchUrl, List<Upload> batch, Vector<String> results,
 			PrintStream prioritybattles) {
 		boolean[] uploaded = new boolean[batch.size()];
 		BufferedReader reader = null;
@@ -311,6 +339,11 @@ public class ResultsUpload {
 		try {
 			System.out.println("Uploading " + batch.size() + " results to " + batchUrl + " as " + user);
 			URLConnection conn = FileTransfer.openOutputURLConnection(new URL(batchUrl));
+
+			if (conn instanceof HttpURLConnection) {
+				// A redirect means that the server does not have the batch upload at this URL
+				((HttpURLConnection) conn).setInstanceFollowRedirects(false);
+			}
 
 			Writer writer = new OutputStreamWriter(FileTransfer.getOutputStream(conn), StandardCharsets.UTF_8);
 			try {
@@ -325,16 +358,18 @@ public class ResultsUpload {
 			if (conn instanceof HttpURLConnection) {
 				int status = ((HttpURLConnection) conn).getResponseCode();
 
-				if (status == HttpURLConnection.HTTP_NOT_FOUND || status == HttpURLConnection.HTTP_BAD_METHOD) {
-					return false;
-				}
 				if (status != HttpURLConnection.HTTP_OK) {
 					System.out.println("The server answered the batch upload with HTTP status " + status);
+
+					if (isNotHandled(status)) {
+						return false;
+					}
 				}
 			}
 
 			reader = new BufferedReader(new InputStreamReader(FileTransfer.getInputStream(conn), StandardCharsets.UTF_8));
 			String line;
+			boolean answered = false;
 
 			while ((line = reader.readLine()) != null) {
 				Matcher answer = BATCH_ANSWER.matcher(line);
@@ -342,15 +377,20 @@ public class ResultsUpload {
 				if (answer.matches()) {
 					int n = Integer.parseInt(answer.group(1));
 
-					if (n >= 1 && n <= batch.size() && answer.group(2).contains("OK")) {
+					answered = true;
+					if (n >= 1 && n <= batch.size() && answer.group(2).startsWith("OK")) {
 						uploaded[n - 1] = true;
 					}
 					System.out.println(line);
-				} else if (line.startsWith("[") && line.endsWith("]")) {
+				} else if (isPriorityBattle(line)) {
 					savePriorityBattle(line, prioritybattles);
 				} else {
 					System.out.println(line);
 				}
+			}
+			if (!answered) {
+				// The server took the request, but did not answer the results, so it has no batch upload
+				return false;
 			}
 		} catch (IOException e) {
 			System.out.println(e);
@@ -364,11 +404,24 @@ public class ResultsUpload {
 
 		for (int i = 0; i < batch.size(); i++) {
 			if (!uploaded[i]) {
-				failed[batch.get(i).battle] = true;
+				batch.get(i).failed = true;
 				printUnableToUpload(results, batch.get(i).battle);
 			}
 		}
 		return true;
+	}
+
+	/**
+	 * Returns whether an HTTP status of a batch upload means that the server did not handle the batch, e.g. as it
+	 * has no batch upload, as opposed to a temporary error, e.g. 500 or 503, after which the results are kept.
+	 */
+	static boolean isNotHandled(int status) {
+		return (status >= 300 && status < 500) || status == HttpURLConnection.HTTP_NOT_IMPLEMENTED;
+	}
+
+	/** Returns whether a line of an answer is a battle the server wants run, e.g. "[Bot1_1.0,Bot2_2.0]". */
+	static boolean isPriorityBattle(String line) {
+		return line.startsWith("[") && line.endsWith("]");
 	}
 
 	private static void printUnableToUpload(Vector<String> results, int battle) {
@@ -415,6 +468,18 @@ public class ResultsUpload {
 		return false;
 	}
 
+	/** Returns the value of a setting in a battle's saved header, e.g. "minirumble" of "RETRY=minirumble", or null. */
+	static String getSetting(String[] header, String name) {
+		String prefix = name + "=";
+
+		for (int i = 6; i < header.length; i++) {
+			if (header[i].startsWith(prefix)) {
+				return header[i].substring(prefix.length());
+			}
+		}
+		return null;
+	}
+
 	/** Uploads one result, and returns whether the server took it. */
 	private boolean senddata(String game, String data, Vector<String> results, int i, PrintStream battlesnum, PrintStream prioritybattles) {
 		boolean ok = false;
@@ -445,7 +510,9 @@ public class ResultsUpload {
 			String line;
 
 			while ((line = bufferedReader.readLine()) != null) {
-				if (line.indexOf("OK") != -1) {
+				if (isPriorityBattle(line)) {
+					savePriorityBattle(line, prioritybattles);
+				} else if (line.indexOf("OK") != -1) {
 					ok = true;
 					System.out.println(line);
 				} else if (line.indexOf("<") != -1 && line.indexOf(">") != -1) {
@@ -465,8 +532,6 @@ public class ResultsUpload {
 						battlesnum.println(game + "," + bot1 + "," + b[0]);
 						battlesnum.println(game + "," + bot2 + "," + b[1]);
 					}
-				} else if (line.indexOf("[") != -1 && line.indexOf("]") != -1) {
-					savePriorityBattle(line, prioritybattles);
 				} else {
 					System.out.println(line);
 				}

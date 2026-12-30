@@ -211,11 +211,13 @@ PRIORITYBATTLESFILE=./roborumble/temp/prioritymelee.txt
 #           URL used for uploading the results to the server. When the URL
 #           ends with /UploadedResults, as with LiteRumble, up to 100 results
 #           are uploaded at a time to the same URL with Batch added, e.g.
-#           /UploadedResultsBatch. A server without it gets one at a time.
+#           /UploadedResultsBatch. A server that does not handle it gets the
+#           results one at a time.
 #
 # BATTLESNUMFILE
 #           File containing the number of battles fought by the robots, which is
-#           returned by the server when results are uploaded to the server.
+#           returned by a server when results are uploaded one at a time.
+#           LiteRumble does not return it, so the file stays empty.
 
 RESULTSURL=https://rumble.robowiki.net/UploadedResults
 

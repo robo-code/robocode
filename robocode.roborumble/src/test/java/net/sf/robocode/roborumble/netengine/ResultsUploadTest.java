@@ -49,6 +49,12 @@ public class ResultsUploadTest {
 	/** Answers a batch upload, given the lines of the request. Null means the server has no batch upload. */
 	private Function<List<String>, String> batchAnswer;
 
+	/** The HTTP status of a batch upload, when the server has it. */
+	private int batchStatus = 200;
+
+	/** Answers an upload of one result, given its line. */
+	private Function<String, String> singleAnswer = line -> "OK. Alpha vs Bravo added to queue in 3ms";
+
 	@BeforeEach
 	public void startServer() throws IOException {
 		server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
@@ -57,12 +63,12 @@ public class ResultsUploadTest {
 			if (batchAnswer == null) {
 				answer(exchange, 404, "Not Found");
 			} else {
-				answer(exchange, 200, batchAnswer.apply(lines));
+				answer(exchange, batchStatus, batchAnswer.apply(lines));
 			}
 		});
 		server.createContext("/UploadedResults", exchange -> {
-			record(exchange);
-			answer(exchange, 200, "OK. Alpha vs Bravo added to queue in 3ms");
+			List<String> lines = record(exchange);
+			answer(exchange, 200, singleAnswer.apply(lines.get(0)));
 		});
 		server.start();
 	}
@@ -124,7 +130,7 @@ public class ResultsUploadTest {
 
 		upload(defaultProperties());
 
-		Assertions.assertEquals(battles(1, 2), Files.readAllLines(resultsFile()));
+		Assertions.assertEquals(kept(1, 2), Files.readAllLines(resultsFile()));
 	}
 
 	@Test
@@ -136,7 +142,7 @@ public class ResultsUploadTest {
 
 		upload(defaultProperties());
 
-		Assertions.assertEquals(battles(0, 1), Files.readAllLines(resultsFile()));
+		Assertions.assertEquals(kept(0, 1), Files.readAllLines(resultsFile()));
 	}
 
 	@Test
@@ -184,19 +190,127 @@ public class ResultsUploadTest {
 	}
 
 	@Test
-	public void aBattleIsKeptOnceWhenItFailsInSeveralCompetitions() throws IOException {
-		batchAnswer = lines -> "";
+	public void aBattleIsKeptOnlyForTheCompetitionsItCouldNotBeUploadedTo() throws IOException {
+		// The battle is taken by the general competition and the MiniRumble, but not by the MicroRumble
+		batchAnswer = lines -> "1: OK. Alpha vs Bravo added to queue\n2: OK. Alpha vs Bravo added to queue\n";
 		writeResults(1);
-		Files.write(dir.resolve("codesize.txt"), Arrays.asList("Alpha_1.0=100", "Bravo_2.0=100"));
-		Properties properties = defaultProperties();
-		properties.setProperty("CODESIZEFILE", dir.resolve("codesize.txt").toString());
-		properties.setProperty("MINIBOTS", "minirumble");
-		properties.setProperty("MICROBOTS", "microrumble");
+		Properties properties = withRelatedCompetitions(defaultProperties());
 
 		upload(properties);
 
 		Assertions.assertEquals(3, bodies.get(0).size(), "one result for each competition");
-		Assertions.assertEquals(battle(0), Files.readAllLines(resultsFile()));
+		List<String> kept = Files.readAllLines(resultsFile());
+		Assertions.assertEquals(Arrays.asList(battle(0).get(0) + ",RETRY=microrumble", battle(0).get(1),
+				battle(0).get(2)), kept);
+
+		// The next upload only sends it to the MicroRumble
+		batchAnswer = lines -> allOk(lines.size());
+		bodies.clear();
+
+		upload(properties);
+
+		Assertions.assertEquals(1, bodies.get(0).size());
+		Assertions.assertTrue(bodies.get(0).get(0).startsWith("game=microrumble&"), bodies.get(0).get(0));
+		Assertions.assertFalse(Files.exists(resultsFile()), "the battle was uploaded");
+	}
+
+	@Test
+	public void aBattleIsKeptForEachCompetitionItCouldNotBeUploadedTo() throws IOException {
+		batchAnswer = lines -> "1: ERROR. Try again later\n";
+		writeResults(1);
+
+		upload(withRelatedCompetitions(defaultProperties()));
+
+		List<String> expected = new ArrayList<String>();
+		for (String competition : Arrays.asList(GAME, "minirumble", "microrumble")) {
+			expected.add(battle(0).get(0) + ",RETRY=" + competition);
+			expected.addAll(battle(0).subList(1, 3));
+		}
+		Assertions.assertEquals(expected, Files.readAllLines(resultsFile()));
+	}
+
+	@Test
+	public void aRetriedBattleGetsTheMatchTypeWhenItsHeaderHasNone() {
+		Assertions.assertEquals("game,35,800x600,user,1000,GENERAL,RETRY=minirumble",
+				ResultsUpload.retryHeader("game,35,800x600,user,1000", "minirumble"));
+		Assertions.assertEquals("game,35,800x600,user,1000,MINI,HIDENAMES=YES,RETRY=minirumble",
+				ResultsUpload.retryHeader("game,35,800x600,user,1000,MINI,HIDENAMES=YES", "minirumble"));
+		Assertions.assertEquals("game,35,800x600,user,1000,GENERAL,RETRY=minirumble",
+				ResultsUpload.retryHeader("game,35,800x600,user,1000,GENERAL,RETRY=minirumble", "minirumble"));
+	}
+
+	@Test
+	public void theResultsAreUploadedOneAtATimeWhenTheServerDoesNotHandleTheBatch() throws IOException {
+		for (int status : new int[] {301, 302, 400, 403, 405, 410, 413, 501}) {
+			batchStatus = status;
+			batchAnswer = lines -> "Not here";
+			paths.clear();
+			writeResults(2);
+
+			upload(defaultProperties());
+
+			Assertions.assertEquals(Arrays.asList("/UploadedResultsBatch", "/UploadedResults", "/UploadedResults"),
+					paths, "HTTP status " + status);
+			Assertions.assertFalse(Files.exists(resultsFile()), "all results were uploaded with status " + status);
+		}
+	}
+
+	@Test
+	public void theResultsAreUploadedOneAtATimeWhenTheBatchIsNotAnswered() throws IOException {
+		batchAnswer = lines -> "<html><body>Welcome</body></html>\n";
+		writeResults(2);
+
+		upload(defaultProperties());
+
+		Assertions.assertEquals(Arrays.asList("/UploadedResultsBatch", "/UploadedResults", "/UploadedResults"), paths);
+		Assertions.assertFalse(Files.exists(resultsFile()), "all results were uploaded");
+	}
+
+	@Test
+	public void theResultsAreKeptOnATemporaryErrorOfTheServer() throws IOException {
+		batchStatus = 503;
+		batchAnswer = lines -> "Service Unavailable";
+		writeResults(2);
+
+		upload(defaultProperties());
+
+		Assertions.assertEquals(Collections.singletonList("/UploadedResultsBatch"), paths);
+		Assertions.assertEquals(kept(0, 1), Files.readAllLines(resultsFile()));
+	}
+
+	@Test
+	public void aRefusedResultIsKeptAlsoWhenItsAnswerContainsOk() throws IOException {
+		batchAnswer = lines -> "1: OK. OKBot vs Bravo added to queue\n2: ERROR. OKBot vs Bravo could not be added\n"
+				+ "1767052800000: a line that is not an answer\n";
+		writeResults(2);
+
+		upload(defaultProperties());
+
+		Assertions.assertEquals(kept(1), Files.readAllLines(resultsFile()));
+	}
+
+	@Test
+	public void aResultRefusedInAnUploadOfOneResultIsKept() throws IOException {
+		batchAnswer = null;
+		singleAnswer = line -> line.contains("&time=1000001&") ? "ERROR. Try again later" : "OK. Added to queue";
+		writeResults(3);
+
+		upload(defaultProperties());
+
+		Assertions.assertEquals(kept(1), Files.readAllLines(resultsFile()));
+	}
+
+	@Test
+	public void aPriorityBattleWithOkInARobotNameIsNoAnswerInAnUploadOfOneResult() throws IOException {
+		batchAnswer = null;
+		singleAnswer = line -> "[OKBot_1.0,Bravo_2.0]\nERROR. Try again later";
+		writeResults(1);
+
+		upload(defaultProperties());
+
+		Assertions.assertEquals(kept(0), Files.readAllLines(resultsFile()));
+		Assertions.assertEquals(Collections.singletonList("OKBot 1.0,Bravo 2.0,SERVER"),
+				Files.readAllLines(dir.resolve("priority.txt")));
 	}
 
 	@Test
@@ -212,6 +326,14 @@ public class ResultsUploadTest {
 
 	private void upload(Properties properties) {
 		new ResultsUpload(GAME, properties, "1.14.1").uploadResults();
+	}
+
+	private Properties withRelatedCompetitions(Properties properties) throws IOException {
+		Files.write(dir.resolve("codesize.txt"), Arrays.asList("Alpha_1.0=100", "Bravo_2.0=100"));
+		properties.setProperty("CODESIZEFILE", dir.resolve("codesize.txt").toString());
+		properties.setProperty("MINIBOTS", "minirumble");
+		properties.setProperty("MICROBOTS", "microrumble");
+		return properties;
 	}
 
 	private Properties defaultProperties() throws IOException {
@@ -241,11 +363,13 @@ public class ResultsUploadTest {
 		Files.write(resultsFile(), lines);
 	}
 
-	/** The lines of the given battles in the results file. */
-	private static List<String> battles(int... indexes) {
+	/** The lines of the given battles in the results file, when they are kept to be uploaded again to the game. */
+	private static List<String> kept(int... indexes) {
 		List<String> lines = new ArrayList<String>();
 		for (int i : indexes) {
-			lines.addAll(battle(i));
+			List<String> battle = battle(i);
+			lines.add(battle.get(0) + ",RETRY=" + GAME);
+			lines.addAll(battle.subList(1, 3));
 		}
 		return lines;
 	}
