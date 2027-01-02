@@ -470,6 +470,7 @@ public class BotsDownload {
         Set<String> namesNano = new HashSet<String>();
 
         Set<String> notFound = new HashSet<String>();
+        Set<String> unknownSize = new HashSet<String>();
 
         BufferedReader br = null;
         try {
@@ -483,13 +484,18 @@ public class BotsDownload {
                     File f = new File(botsrepository + name + ".jar");
                     if (f.exists()) {
                         namesAll.add(name);
-                        if (size.checkCompetitorForSize(name, 1500)) {
+                        if (size.checkCompetitorForSize(name, 1500) == null) {
+                            // It may belong to the competitions by code size, so do not remove it from their ratings
+                            System.out.println("The code size of " + name + " is unknown, so it is not removed from any ratings.");
+                            unknownSize.add(name);
+                        }
+                        if (size.isCompetitorForSize(name, 1500)) {
                             namesMini.add(name);
                         }
-                        if (size.checkCompetitorForSize(name, 750)) {
+                        if (size.isCompetitorForSize(name, 750)) {
                             namesMicro.add(name);
                         }
-                        if (size.checkCompetitorForSize(name, 250)) {
+                        if (size.isCompetitorForSize(name, 250)) {
                             namesNano.add(name);
                         }
                     } else {
@@ -530,7 +536,7 @@ public class BotsDownload {
         for (Enumeration<?> e = miniRatings.propertyNames(); e.hasMoreElements(); ) {
             String bot = (String) e.nextElement();
 
-            if (!(isExcluded(bot) || notFound.contains(bot) || namesMini.contains(bot))) {
+            if (!(isExcluded(bot) || notFound.contains(bot) || unknownSize.contains(bot) || namesMini.contains(bot))) {
                 // Remove the bot from the ratings file
                 System.out.println("Removing entry ... " + bot + " from " + miniBots);
                 removeBot(miniBots, bot);
@@ -541,7 +547,7 @@ public class BotsDownload {
         for (Enumeration<?> e = microRatings.propertyNames(); e.hasMoreElements(); ) {
             String bot = (String) e.nextElement();
 
-            if (!(isExcluded(bot) || notFound.contains(bot) || namesMicro.contains(bot))) {
+            if (!(isExcluded(bot) || notFound.contains(bot) || unknownSize.contains(bot) || namesMicro.contains(bot))) {
                 // Remove the bot from the ratings file
                 System.out.println("Removing entry ... " + bot + " from " + microBots);
                 removeBot(microBots, bot);
@@ -552,7 +558,7 @@ public class BotsDownload {
         for (Enumeration<?> e = nanoRatings.propertyNames(); e.hasMoreElements(); ) {
             String bot = (String) e.nextElement();
 
-            if (!(isExcluded(bot) || notFound.contains(bot) || namesNano.contains(bot))) {
+            if (!(isExcluded(bot) || notFound.contains(bot) || unknownSize.contains(bot) || namesNano.contains(bot))) {
                 // Remove the bot from the ratings file
                 System.out.println("Removing entry ... " + bot + " from " + nanoBots);
                 removeBot(nanoBots, bot);

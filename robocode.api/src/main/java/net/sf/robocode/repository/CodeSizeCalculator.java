@@ -37,6 +37,10 @@ public final class CodeSizeCalculator {
 			Method method = classType.getMethod(invokeMethod, File.class);
 			Object item = method.invoke(null/* static method */, jarFile);
 
+			if (item == null) {
+				return null; // the file cannot be read, e.g. a damaged JAR file
+			}
+
 			// Calls Codesize.Item.getCodeSize()
 			method = item.getClass().getMethod("getCodeSize", (Class[]) null);
 			codesize = (Integer) method.invoke(item, (Object[]) null);
