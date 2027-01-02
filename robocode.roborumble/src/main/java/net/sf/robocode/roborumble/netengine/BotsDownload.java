@@ -472,6 +472,9 @@ public class BotsDownload {
         Set<String> notFound = new HashSet<String>();
         Set<String> unknownSize = new HashSet<String>();
 
+        // The code sizes are only needed when there are ratings for the competitions by code size
+        boolean useSizes = minibotsfile.length() != 0 || microbotsfile.length() != 0 || nanobotsfile.length() != 0;
+
         BufferedReader br = null;
         try {
             FileReader fr = new FileReader(participantsfile);
@@ -484,9 +487,12 @@ public class BotsDownload {
                     File f = new File(botsrepository + name + ".jar");
                     if (f.exists()) {
                         namesAll.add(name);
+                        if (!useSizes) {
+                            continue;
+                        }
                         if (size.checkCompetitorForSize(name, 1500) == null) {
                             // It may belong to the competitions by code size, so do not remove it from their ratings
-                            System.out.println("The code size of " + name + " is unknown, so it is not removed from any ratings.");
+                            System.out.println("The code size of " + name + " is unknown, so it is not removed from the ratings by code size.");
                             unknownSize.add(name);
                         }
                         if (size.isCompetitorForSize(name, 1500)) {

@@ -15,8 +15,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.io.PrintStream;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -52,6 +54,7 @@ public class UnknownCodeSizeTest {
 		set("INPUT", "battles.txt", Collections.<String>emptyList());
 		properties.setProperty("BOTSREP", repository + "/");
 		properties.setProperty("NUMBATTLES", "50");
+		properties.setProperty("MELEEBOTS", "2");
 	}
 
 	@Test
@@ -66,10 +69,50 @@ public class UnknownCodeSizeTest {
 	}
 
 	@Test
-	public void smartBattlesAreMadeWithTheRobot() throws IOException {
+	public void theRobotIsInGeneralBattles() throws IOException {
 		Assertions.assertTrue(prepareBattles().createSmartBattlesList());
+		Assertions.assertTrue(battles().contains("Unknown 1.0"), battles());
 
-		Assertions.assertTrue(battles().contains("Alpha 1.0"), battles());
+		Assertions.assertTrue(prepareBattles().createMeleeBattlesList());
+		Assertions.assertTrue(battles().contains("Unknown 1.0"), battles());
+	}
+
+	@Test
+	public void theRobotIsNotInPriorityBattlesForACompetitionByCodeSize() throws IOException {
+		// All robots need more battles in the competition, but only Alpha and Bravo are known to be small enough
+		for (String ratings : new String[] {"RATINGS.MINIBOTS", "RATINGS.MICROBOTS", "RATINGS.NANOBOTS"}) {
+			set(ratings, "ratings.txt", Arrays.asList("Alpha_1.0=50,10", "Bravo_2.0=50,10", "Large_1.0=50,10",
+					"Unknown_1.0=50,10"));
+
+			Assertions.assertTrue(prepareBattles().createSmartBattlesList());
+			assertOnlyAlphaAndBravo("smart battles, " + ratings);
+
+			Assertions.assertTrue(prepareBattles().createMeleeBattlesList());
+			assertOnlyAlphaAndBravo("melee battles, " + ratings);
+
+			properties.remove(ratings);
+		}
+	}
+
+	private void assertOnlyAlphaAndBravo(String message) throws IOException {
+		String battles = battles();
+
+		Assertions.assertTrue(battles.contains("Alpha 1.0") && battles.contains("Bravo 2.0"), message + ": " + battles);
+		Assertions.assertFalse(battles.contains("Unknown 1.0"), message + ": " + battles);
+		Assertions.assertFalse(battles.contains("Large 1.0"), message + ": " + battles);
+	}
+
+	@Test
+	public void theCodeSizeIsNotToldWithoutRatingsByCodeSize() {
+		PrintStream stdout = System.out;
+		ByteArrayOutputStream output = new ByteArrayOutputStream();
+		System.setOut(new PrintStream(output, true));
+		try {
+			new BotsDownload("roborumble", properties).notifyServerForOldParticipants();
+		} finally {
+			System.setOut(stdout);
+		}
+		Assertions.assertFalse(output.toString().contains("code size"), output.toString());
 	}
 
 	@Test

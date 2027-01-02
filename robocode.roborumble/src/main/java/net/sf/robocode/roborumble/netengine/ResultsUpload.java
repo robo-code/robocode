@@ -49,6 +49,10 @@ public class ResultsUpload {
 	 */
 	static final int MIN_BATCH_READ_TIMEOUT = 60000;
 
+	/** How many times to try to update the results file, and the time between, in milliseconds. */
+	static final int MAX_FILE_ATTEMPTS = 5;
+	private static final int FILE_ATTEMPT_DELAY = 200;
+
 	/** The server refuses battles older than 24 hours, in milliseconds. */
 	private static final long MAX_AGE = 24 * 60 * 60 * 1000L;
 
@@ -162,18 +166,6 @@ public class ResultsUpload {
 			}
 		}
 
-		// Open the file to put the unuploaded results. It is beside the results file, so it can replace it in one step
-		File keptfile = new File(resultsfile + ".new");
-		PrintStream outtxt;
-
-		try {
-			outtxt = new PrintStream(new BufferedOutputStream(new FileOutputStream(keptfile)), false);
-		} catch (IOException e) {
-			System.out.println("Not able to open output file ... Aborting");
-			System.out.println(e);
-			return;
-		}
-
 		// Open the file to put the battles number for each participant
 		PrintStream battlesnum;
 
@@ -182,8 +174,6 @@ public class ResultsUpload {
 		} catch (IOException e) {
 			System.out.println("Not able to open battles number file ... Aborting");
 			System.out.println(e);
-
-			outtxt.close();
 			return;
 		}
 
@@ -196,8 +186,22 @@ public class ResultsUpload {
 			System.out.println("Not able to open priorities file ... Aborting");
 			System.out.println(e);
 
-			outtxt.close();
 			battlesnum.close();
+			return;
+		}
+
+		// Open the file to put the unuploaded results. It is beside the results file, so it can replace it in one step
+		File keptfile = new File(resultsfile + ".new");
+		PrintStream outtxt;
+
+		try {
+			outtxt = new PrintStream(new BufferedOutputStream(new FileOutputStream(keptfile)), false);
+		} catch (IOException e) {
+			System.out.println("Not able to open output file ... Aborting");
+			System.out.println(e);
+
+			battlesnum.close();
+			prioritybattles.close();
 			return;
 		}
 
@@ -313,10 +317,8 @@ public class ResultsUpload {
 				if (!written) {
 					throw new IOException("Not able to write " + keptfile);
 				}
-				Files.move(keptfile.toPath(), new File(resultsfile).toPath(), StandardCopyOption.REPLACE_EXISTING);
-			} else {
-				Files.delete(new File(resultsfile).toPath());
 			}
+			updateResultsFile(errorsfound ? keptfile : null);
 		} catch (IOException e) {
 			System.out.println("Unable to update the results file, so all its results are uploaded again next time.");
 			System.out.println(e);
@@ -325,6 +327,38 @@ public class ResultsUpload {
 				System.out.println("Unable to delete " + keptfile);
 			}
 		}
+	}
+
+	/**
+	 * Replaces the results file with another file, or deletes it if the other file is null. Tries a few times, as another
+	 * program, e.g. a virus scanner on Windows, can hold the file for a moment.
+	 */
+	private void updateResultsFile(File newfile) throws IOException {
+		for (int attempt = 1;; attempt++) {
+			try {
+				if (newfile != null) {
+					moveFile(newfile, new File(resultsfile));
+				} else {
+					Files.deleteIfExists(new File(resultsfile).toPath());
+				}
+				return;
+			} catch (IOException e) {
+				if (attempt == MAX_FILE_ATTEMPTS) {
+					throw e;
+				}
+				try {
+					Thread.sleep(FILE_ATTEMPT_DELAY);
+				} catch (InterruptedException interrupted) {
+					Thread.currentThread().interrupt();
+					throw e;
+				}
+			}
+		}
+	}
+
+	/** Replaces a file with another in the same directory in one step, so the old file is still there if it fails. */
+	void moveFile(File from, File to) throws IOException {
+		Files.move(from.toPath(), to.toPath(), StandardCopyOption.ATOMIC_MOVE);
 	}
 
 	/** A result to upload to one competition. */

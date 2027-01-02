@@ -17,6 +17,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.ByteArrayOutputStream;
+import java.io.File;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.io.PrintStream;
@@ -405,6 +406,61 @@ public class ResultsUploadTest {
 		upload(defaultProperties());
 
 		Assertions.assertEquals(before, Files.readAllLines(resultsFile()));
+	}
+
+	@Test
+	public void theResultsFileIsNotLostWhenItCannotBeReplacedAfterTheUpload() throws IOException {
+		batchAnswer = lines -> "1: OK. Alpha vs Bravo added to queue\n2: ERROR. Try again later\n";
+		writeResults(2);
+		List<String> before = Files.readAllLines(resultsFile());
+
+		int attempts = uploadWithFailingMoves(ResultsUpload.MAX_FILE_ATTEMPTS);
+
+		Assertions.assertEquals(ResultsUpload.MAX_FILE_ATTEMPTS, attempts);
+		Assertions.assertEquals(Collections.singletonList("/UploadedResultsBatch"), paths, "the results were uploaded");
+		Assertions.assertEquals(before, Files.readAllLines(resultsFile()));
+		Assertions.assertFalse(Files.exists(dir.resolve("results.txt.new")));
+	}
+
+	@Test
+	public void theResultsFileIsReplacedWhenItIsOnlyLockedForAMoment() throws IOException {
+		batchAnswer = lines -> "1: OK. Alpha vs Bravo added to queue\n2: ERROR. Try again later\n";
+		writeResults(2);
+
+		Assertions.assertEquals(2, uploadWithFailingMoves(1));
+
+		Assertions.assertEquals(kept(1), Files.readAllLines(resultsFile()));
+	}
+
+	/** Uploads the results where the first attempts to replace the results file fail, and returns the attempts made. */
+	private int uploadWithFailingMoves(int failures) throws IOException {
+		int[] attempts = new int[1];
+		new ResultsUpload(GAME, defaultProperties(), "1.14.1") {
+			@Override
+			void moveFile(File from, File to) throws IOException {
+				Assertions.assertTrue(to.exists(), "the results file is there until it is replaced");
+				if (++attempts[0] <= failures) {
+					throw new IOException("the file is locked");
+				}
+				super.moveFile(from, to);
+			}
+		}.uploadResults();
+		return attempts[0];
+	}
+
+	@Test
+	public void noOtherFileIsLeftWhenTheUploadIsAborted() throws IOException {
+		for (String property : new String[] {"BATTLESNUMFILE", "PRIORITYBATTLESFILE"}) {
+			writeResults(1);
+			Properties properties = defaultProperties();
+			properties.setProperty(property, dir.toString()); // a directory cannot be written
+
+			upload(properties);
+
+			Assertions.assertEquals(Collections.emptyList(), paths, property);
+			Assertions.assertEquals(battle(0), Files.readAllLines(resultsFile()), property);
+			Assertions.assertFalse(Files.exists(dir.resolve("results.txt.new")), property);
+		}
 	}
 
 	@Test
