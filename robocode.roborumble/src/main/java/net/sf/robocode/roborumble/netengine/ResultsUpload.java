@@ -16,6 +16,8 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.net.URLConnection;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -64,7 +66,6 @@ public class ResultsUpload {
 	private final String client;
 	private final String resultsfile;
 	private final String resultsurl;
-	private final String tempdir;
 	private final String game;
 	private final String user;
 	private final String sizesfile;
@@ -81,7 +82,6 @@ public class ResultsUpload {
 
 		resultsfile = parameters.getProperty("OUTPUT", "");
 		resultsurl = parameters.getProperty("RESULTSURL", "");
-		tempdir = parameters.getProperty("TEMP", "");
 		user = parameters.getProperty("USER", "");
 		this.game = game;
 		String botsrepository = parameters.getProperty("BOTSREP", "");
@@ -162,11 +162,12 @@ public class ResultsUpload {
 			}
 		}
 
-		// Open the temp file to put the unuploaded results
+		// Open the file to put the unuploaded results. It is beside the results file, so it can replace it in one step
+		File keptfile = new File(resultsfile + ".new");
 		PrintStream outtxt;
 
 		try {
-			outtxt = new PrintStream(new BufferedOutputStream(new FileOutputStream(tempdir + "results.txt")), false);
+			outtxt = new PrintStream(new BufferedOutputStream(new FileOutputStream(keptfile)), false);
 		} catch (IOException e) {
 			System.out.println("Not able to open output file ... Aborting");
 			System.out.println(e);
@@ -301,22 +302,27 @@ public class ResultsUpload {
 		}
 
 		// close files
+		boolean written = !outtxt.checkError(); // also flushes
 		outtxt.close();
 		battlesnum.close();
 		prioritybattles.close();
 
-		// delete results file
-		File r = new File(resultsfile);
-		boolean b = r.delete();
-
-		if (!b) {
-			System.out.println("Unable to delete results file.");
-		}
-
-		// copy temp file into results file if there was some error
-		if (errorsfound) {
-			if (!FileTransfer.copy(tempdir + "results.txt", resultsfile)) {
-				System.out.println("Error when copying results errors file.");
+		// Replace the results file with the results to upload again, or delete it if there are none
+		try {
+			if (errorsfound) {
+				if (!written) {
+					throw new IOException("Not able to write " + keptfile);
+				}
+				Files.move(keptfile.toPath(), new File(resultsfile).toPath(), StandardCopyOption.REPLACE_EXISTING);
+			} else {
+				Files.delete(new File(resultsfile).toPath());
+			}
+		} catch (IOException e) {
+			System.out.println("Unable to update the results file, so all its results are uploaded again next time.");
+			System.out.println(e);
+		} finally {
+			if (keptfile.exists() && !keptfile.delete()) {
+				System.out.println("Unable to delete " + keptfile);
 			}
 		}
 	}

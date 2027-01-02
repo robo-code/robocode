@@ -396,6 +396,29 @@ public class ResultsUploadTest {
 	}
 
 	@Test
+	public void theResultsFileIsNotLostWhenTheKeptResultsCannotBeWritten() throws IOException {
+		batchAnswer = lines -> "1: OK. Alpha vs Bravo added to queue\n2: ERROR. Try again later\n";
+		writeResults(2);
+		List<String> before = Files.readAllLines(resultsFile());
+		Files.createDirectory(dir.resolve("results.txt.new")); // the kept results cannot be written to a directory
+
+		upload(defaultProperties());
+
+		Assertions.assertEquals(before, Files.readAllLines(resultsFile()));
+	}
+
+	@Test
+	public void noOtherFileIsLeftBesideTheResultsFile() throws IOException {
+		batchAnswer = lines -> "1: OK. Alpha vs Bravo added to queue\n2: ERROR. Try again later\n";
+		writeResults(2);
+
+		upload(defaultProperties());
+
+		Assertions.assertEquals(kept(1), Files.readAllLines(resultsFile()));
+		Assertions.assertFalse(Files.exists(dir.resolve("results.txt.new")));
+	}
+
+	@Test
 	public void blankLinesInTheResultsFileAreIgnored() throws IOException {
 		batchAnswer = lines -> allOk(lines.size());
 		List<String> battle = battle(0);
@@ -634,7 +657,6 @@ public class ResultsUploadTest {
 		Properties properties = new Properties();
 		properties.setProperty("OUTPUT", resultsFile().toString());
 		properties.setProperty("RESULTSURL", url("/UploadedResults"));
-		properties.setProperty("TEMP", Files.createDirectories(dir.resolve("temp")).toString() + "/");
 		properties.setProperty("USER", "tester");
 		properties.setProperty("BATTLESNUMFILE", dir.resolve("battlesnumber.txt").toString());
 		properties.setProperty("PRIORITYBATTLESFILE", dir.resolve("priority.txt").toString());
