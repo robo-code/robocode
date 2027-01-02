@@ -166,6 +166,18 @@ public class ResultsUpload {
 			}
 		}
 
+		// Open the file to put the unuploaded results. It is beside the results file, so it can replace it in one step
+		File keptfile = new File(resultsfile + ".new");
+		PrintStream outtxt;
+
+		try {
+			outtxt = openKeptFile(keptfile);
+		} catch (IOException e) {
+			System.out.println("Not able to open output file ... Aborting");
+			System.out.println(e);
+			return;
+		}
+
 		// Open the file to put the battles number for each participant
 		PrintStream battlesnum;
 
@@ -174,6 +186,9 @@ public class ResultsUpload {
 		} catch (IOException e) {
 			System.out.println("Not able to open battles number file ... Aborting");
 			System.out.println(e);
+
+			outtxt.close();
+			deleteKeptFile(keptfile);
 			return;
 		}
 
@@ -186,22 +201,9 @@ public class ResultsUpload {
 			System.out.println("Not able to open priorities file ... Aborting");
 			System.out.println(e);
 
+			outtxt.close();
+			deleteKeptFile(keptfile);
 			battlesnum.close();
-			return;
-		}
-
-		// Open the file to put the unuploaded results. It is beside the results file, so it can replace it in one step
-		File keptfile = new File(resultsfile + ".new");
-		PrintStream outtxt;
-
-		try {
-			outtxt = new PrintStream(new BufferedOutputStream(new FileOutputStream(keptfile)), false);
-		} catch (IOException e) {
-			System.out.println("Not able to open output file ... Aborting");
-			System.out.println(e);
-
-			battlesnum.close();
-			prioritybattles.close();
 			return;
 		}
 
@@ -323,9 +325,18 @@ public class ResultsUpload {
 			System.out.println("Unable to update the results file, so all its results are uploaded again next time.");
 			System.out.println(e);
 		} finally {
-			if (keptfile.exists() && !keptfile.delete()) {
-				System.out.println("Unable to delete " + keptfile);
-			}
+			deleteKeptFile(keptfile);
+		}
+	}
+
+	/** Opens the file for the results that are kept for the next upload. */
+	PrintStream openKeptFile(File file) throws IOException {
+		return new PrintStream(new BufferedOutputStream(new FileOutputStream(file)), false);
+	}
+
+	private static void deleteKeptFile(File file) {
+		if (file.exists() && !file.delete()) {
+			System.out.println("Unable to delete " + file);
 		}
 	}
 

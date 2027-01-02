@@ -397,15 +397,42 @@ public class ResultsUploadTest {
 	}
 
 	@Test
-	public void theResultsFileIsNotLostWhenTheKeptResultsCannotBeWritten() throws IOException {
+	public void nothingIsUploadedWhenTheFileForTheKeptResultsCannotBeOpened() throws IOException {
 		batchAnswer = lines -> "1: OK. Alpha vs Bravo added to queue\n2: ERROR. Try again later\n";
 		writeResults(2);
 		List<String> before = Files.readAllLines(resultsFile());
-		Files.createDirectory(dir.resolve("results.txt.new")); // the kept results cannot be written to a directory
+		Files.createDirectory(dir.resolve("results.txt.new")); // a directory cannot be opened for writing
+		Files.write(dir.resolve("priority.txt"), Collections.singletonList("Alpha 1.0,Bravo 2.0,SERVER"));
 
 		upload(defaultProperties());
 
+		Assertions.assertEquals(Collections.emptyList(), paths);
+		Assertions.assertEquals(1, Files.readAllLines(dir.resolve("priority.txt")).size(), "the battles are still there");
 		Assertions.assertEquals(before, Files.readAllLines(resultsFile()));
+	}
+
+	@Test
+	public void theResultsFileIsNotReplacedWhenTheKeptResultsAreNotWritten() throws IOException {
+		batchAnswer = lines -> "1: OK. Alpha vs Bravo added to queue\n2: ERROR. Try again later\n";
+		writeResults(2);
+		List<String> before = Files.readAllLines(resultsFile());
+
+		new ResultsUpload(GAME, defaultProperties(), "1.14.1") {
+			@Override
+			PrintStream openKeptFile(File file) throws IOException {
+				super.openKeptFile(file).close(); // makes the file
+				return new PrintStream(new OutputStream() {
+					@Override
+					public void write(int b) throws IOException {
+						throw new IOException("the disk is full");
+					}
+				});
+			}
+		}.uploadResults();
+
+		Assertions.assertEquals(Collections.singletonList("/UploadedResultsBatch"), paths, "the results were uploaded");
+		Assertions.assertEquals(before, Files.readAllLines(resultsFile()));
+		Assertions.assertFalse(Files.exists(dir.resolve("results.txt.new")));
 	}
 
 	@Test

@@ -131,15 +131,19 @@ public class UnknownCodeSizeTest {
 		try {
 			properties.setProperty("UPDATEBOTSURL",
 					"http://127.0.0.1:" + server.getAddress().getPort() + "/RemoveOldParticipant");
-			properties.setProperty("MINIBOTS", "minirumble");
-			set("RATINGS.MINIBOTS", "mini.txt", Arrays.asList("Alpha_1.0=50", "Large_1.0=50", "Unknown_1.0=50"));
+			for (String bots : new String[] {"MINIBOTS", "MICROBOTS", "NANOBOTS"}) {
+				properties.setProperty(bots, bots.toLowerCase());
+				set("RATINGS." + bots, bots + ".txt", Arrays.asList("Alpha_1.0=50", "Large_1.0=50", "Unknown_1.0=50"));
+			}
 
 			new BotsDownload("roborumble", properties).notifyServerForOldParticipants();
 		} finally {
 			server.stop(0);
 		}
 
-		Assertions.assertEquals(Collections.singletonList("version=1&game=minirumble&name=Large_1.0&dummy=NA"), removed);
+		Assertions.assertEquals(Arrays.asList("version=1&game=minibots&name=Large_1.0&dummy=NA",
+				"version=1&game=microbots&name=Large_1.0&dummy=NA", "version=1&game=nanobots&name=Large_1.0&dummy=NA"),
+				removed);
 	}
 
 	private PrepareBattles prepareBattles() throws IOException {

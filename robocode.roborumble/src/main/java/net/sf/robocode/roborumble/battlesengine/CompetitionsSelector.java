@@ -12,7 +12,9 @@ import static net.sf.robocode.roborumble.util.PropertiesUtil.getProperties;
 import static net.sf.robocode.roborumble.util.PropertiesUtil.storeProperties;
 
 import java.io.File;
+import java.util.HashSet;
 import java.util.Properties;
+import java.util.Set;
 
 import net.sf.robocode.repository.CodeSizeCalculator;
 
@@ -31,6 +33,8 @@ public class CompetitionsSelector {
 	private final String repository;
 	private final String sizesfile;
 	private final Properties sizes;
+	/** The robots whose JAR file is there, but where the code size cannot be found, so it is only tried once. */
+	private final Set<String> unreadable = new HashSet<String>();
 
 	public CompetitionsSelector(String sizesfile, String repository) {
 		this.repository = repository;
@@ -53,7 +57,7 @@ public class CompetitionsSelector {
 		// Find out the size if not in the file
 		boolean fileNeedsUpdate = false;
 
-		if (codeSize == 0) {
+		if (codeSize == 0 && !unreadable.contains(name)) {
 			File f = new File(repository + name + ".jar");
 			if (f.exists()) {
 				fileNeedsUpdate = true; // Bug-362
@@ -62,6 +66,8 @@ public class CompetitionsSelector {
 				if (jarFileCodeSize != null) {
 					codeSize = jarFileCodeSize;
 					sizes.setProperty(name, Long.toString(codeSize));
+				} else {
+					unreadable.add(name);
 				}
 			}
 		}
