@@ -450,6 +450,42 @@ public class ResultsUploadTest {
 	}
 
 	@Test
+	public void theUploadEndsNormallyWhenTheResultsFileCannotBeDeleted() throws IOException {
+		batchAnswer = lines -> allOk(lines.size());
+		writeResults(2);
+		List<String> before = Files.readAllLines(resultsFile());
+		int[] attempts = new int[1];
+
+		new ResultsUpload(GAME, defaultProperties(), "1.14.1") {
+			@Override
+			void deleteFile(File file) throws IOException {
+				attempts[0]++;
+				throw new IOException("the file is locked");
+			}
+		}.uploadResults();
+
+		Assertions.assertEquals(ResultsUpload.MAX_FILE_ATTEMPTS, attempts[0]);
+		Assertions.assertEquals(before, Files.readAllLines(resultsFile()));
+		Assertions.assertFalse(Files.exists(dir.resolve("results.txt.new")));
+	}
+
+	@Test
+	public void theKeptResultsAreNotDeletedWhenTheResultsFileIsGone() throws IOException {
+		batchAnswer = lines -> "1: OK. Alpha vs Bravo added to queue\n2: ERROR. Try again later\n";
+		writeResults(2);
+
+		new ResultsUpload(GAME, defaultProperties(), "1.14.1") {
+			@Override
+			void moveFile(File from, File to) throws IOException {
+				Files.deleteIfExists(to.toPath()); // as on a file system that cannot replace a file in one step
+				throw new IOException("the file cannot be renamed");
+			}
+		}.uploadResults();
+
+		Assertions.assertEquals(kept(1), Files.readAllLines(dir.resolve("results.txt.new")));
+	}
+
+	@Test
 	public void theResultsFileIsReplacedWhenItIsOnlyLockedForAMoment() throws IOException {
 		batchAnswer = lines -> "1: OK. Alpha vs Bravo added to queue\n2: ERROR. Try again later\n";
 		writeResults(2);

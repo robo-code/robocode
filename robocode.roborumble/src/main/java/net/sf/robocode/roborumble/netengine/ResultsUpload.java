@@ -16,6 +16,7 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.net.URLConnection;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
@@ -325,7 +326,11 @@ public class ResultsUpload {
 			System.out.println("Unable to update the results file, so all its results are uploaded again next time.");
 			System.out.println(e);
 		} finally {
-			deleteKeptFile(keptfile);
+			if (errorsfound && !new File(resultsfile).exists()) {
+				System.out.println("The results to upload again are in " + keptfile);
+			} else {
+				deleteKeptFile(keptfile);
+			}
 		}
 	}
 
@@ -350,7 +355,7 @@ public class ResultsUpload {
 				if (newfile != null) {
 					moveFile(newfile, new File(resultsfile));
 				} else {
-					Files.deleteIfExists(new File(resultsfile).toPath());
+					deleteFile(new File(resultsfile));
 				}
 				return;
 			} catch (IOException e) {
@@ -367,9 +372,20 @@ public class ResultsUpload {
 		}
 	}
 
-	/** Replaces a file with another in the same directory in one step, so the old file is still there if it fails. */
+	void deleteFile(File file) throws IOException {
+		Files.deleteIfExists(file.toPath());
+	}
+
+	/**
+	 * Replaces a file with another in the same directory in one step, so the old file is still there if it fails. Only
+	 * a file system that cannot do that deletes the old file first.
+	 */
 	void moveFile(File from, File to) throws IOException {
-		Files.move(from.toPath(), to.toPath(), StandardCopyOption.ATOMIC_MOVE);
+		try {
+			Files.move(from.toPath(), to.toPath(), StandardCopyOption.ATOMIC_MOVE);
+		} catch (AtomicMoveNotSupportedException e) {
+			Files.move(from.toPath(), to.toPath(), StandardCopyOption.REPLACE_EXISTING);
+		}
 	}
 
 	/** A result to upload to one competition. */

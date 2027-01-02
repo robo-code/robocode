@@ -62,7 +62,7 @@ public class CompetitionsSelector {
 			if (f.exists()) {
 				fileNeedsUpdate = true; // Bug-362
 
-				Integer jarFileCodeSize = CodeSizeCalculator.getJarFileCodeSize(f);
+				Integer jarFileCodeSize = calculateCodeSize(f);
 				if (jarFileCodeSize != null) {
 					codeSize = jarFileCodeSize;
 					sizes.setProperty(name, Long.toString(codeSize));
@@ -83,6 +83,11 @@ public class CompetitionsSelector {
 		} else {
 			return null;
 		}
+	}
+
+	/** Returns the code size of a JAR file, or null if it cannot be found. */
+	Integer calculateCodeSize(File jarFile) {
+		return CodeSizeCalculator.getJarFileCodeSize(jarFile);
 	}
 
 	/**
